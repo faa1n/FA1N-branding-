@@ -1,0 +1,3054 @@
+<!doctype html>
+<html lang="en" class="fa1n-welcome-on">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#0B0B0C" />
+
+  <link rel="icon" type="image/png" href="./favicon-light.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" href="./favicon-dark.png" media="(prefers-color-scheme: dark)" />
+  <link rel="apple-touch-icon" href="./favicon-light.png" />
+
+  <!-- Default canvas images and the interface face: start downloading before the app code runs -->
+  <link rel="preload" as="image" href="./image-assets-ys/image-01.webp" type="image/webp" />
+  <link rel="preload" as="image" href="./image-assets-ys/image-04-noise.webp" type="image/webp" />
+  <link rel="preload" as="font" href="./fonts/Telegraf-Regular.woff2" type="font/woff2" crossorigin />
+  <link rel="preload" as="font" href="./fonts/Telegraf-Bold.woff2" type="font/woff2" crossorigin />
+  <!-- Typefaces offered for text drawn inside the artwork (Frame Text > Font) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Instrument+Serif&family=Inter:wght@400;600&family=Playfair+Display:wght@400;600&family=Space+Grotesk:wght@400;600&display=swap" />
+
+  <title>Photo to geometric poster generator</title>
+  <meta name="description"
+    content="Turn your photo into a measured geometric poster: circles, coordinates, connections and frames drawn from the image itself. Tune every line and export a PNG." />
+
+  <script type="module" crossorigin src="./assets/index-fa1n-8.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C_kuxjCI.css">
+
+  <noscript>
+    <style>
+      #fa1n-welcome { display: none !important; }
+    </style>
+  </noscript>
+
+  <!--
+    THE CUTTING MAT THEME
+    CSS overrides of the app's inline styles (attribute selectors + !important) plus a welcome
+    layer that lives outside #root. The app's markup and logic are untouched.
+    The working name lives in one place: --fa1n-name below.
+  -->
+  <style>
+    @font-face {
+      font-family: "Telegraf";
+      src: url("./fonts/Telegraf-UltraLight.woff2") format("woff2");
+      font-weight: 200;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Telegraf";
+      src: url("./fonts/Telegraf-Regular.woff2") format("woff2");
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    @font-face {
+      font-family: "Telegraf";
+      src: url("./fonts/Telegraf-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --fa1n-name: "FA1N";
+      --fa1n-sign: "Created by · Nour";
+
+      /* Gallery palette: warm black, near-blacks, cream white. The artwork is the only colour. */
+      --obsidian: #0B0B0C;
+      --forest: #141415;
+      --emerald: #1C1C1E;
+      --gold: #EDEBE6;
+      --gold-hi: #FFFFFF;
+      --ivory: #EDEBE6;
+      --graphite: #1A1A1C;
+      --silver: #8E8C87;
+
+      /* The mat, now a dark emerald ground */
+      --mat: #141415;
+      --mat-raised: #2A2A2D;
+      --mat-ink: #EDEBE6;
+      --mat-ink-2: #BEBCB6;
+      --mat-ink-3: #9C9A94;
+      --grid-minor: rgba(237, 235, 230, 0.045);
+      --grid-major: rgba(237, 235, 230, 0.11);
+      --grain: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .9  0 0 0 0 1  0 0 0 0 .95  0 0 0 .07 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+
+      /* Paper, tape, ink */
+      --paper: #F4F5EF;
+      --paper-field: #FBFBF7;
+      --ink: #15201B;
+      --ink-2: #34413A;
+      --ink-3: #5A665F;
+      --rule: rgba(21, 32, 27, 0.12);
+      --rule-2: rgba(21, 32, 27, 0.24);
+      --tape: rgba(237, 235, 230, 0.32);
+      --ticket: rgba(11, 11, 12, 0.72);
+      --tape-ink: #FFFFFF;
+
+      /* The one lit colour: champagne */
+      --signal: #EDEBE6;
+      --signal-hover: #FFFFFF;
+
+      --glass: linear-gradient(160deg, rgba(237, 235, 230, 0.075), rgba(237, 235, 230, 0.02) 42%, rgba(11, 11, 12, 0.18));
+      --glass-fill: rgba(20, 20, 22, 0.58);
+      --glass-edge: rgba(237, 235, 230, 0.22);
+      --glass-edge-hi: rgba(237, 235, 230, 0.14);
+      --hair: rgba(237, 235, 230, 0.09);
+      --hair-2: rgba(237, 235, 230, 0.16);
+      --text: #EDEBE6;
+      --text-2: rgba(237, 235, 230, 0.68);
+      --text-3: rgba(237, 235, 230, 0.5);
+      --spring: cubic-bezier(0.34, 1.25, 0.64, 1);
+      --font-ui: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Helvetica Neue", "Inter", sans-serif;
+
+      /* Orbit: the rotating instrument ring behind the work (SMIL inside the image, so it turns without script) */
+      --orbit: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' fill='none' stroke='%23EDEBE6' stroke-width='1'><g><animateTransform attributeName='transform' type='rotate' from='0 500 500' to='360 500 500' dur='180s' repeatCount='indefinite'/><circle cx='500' cy='500' r='492' stroke-opacity='.14'/><circle cx='500' cy='500' r='470' stroke-width='7' stroke-dasharray='0.9 15.51' stroke-opacity='.32'/><circle cx='500' cy='500' r='470' stroke-width='16' stroke-dasharray='1.3 80.73' stroke-opacity='.55'/><circle cx='500' cy='500' r='440' stroke-width='2' stroke-dasharray='240 451' stroke-opacity='.42'/><g fill='%23EDEBE6' fill-opacity='.42' stroke='none' font-family='Helvetica Neue,Arial,sans-serif' font-size='11' letter-spacing='2'><text x='500.0' y='52.0' text-anchor='middle' transform='rotate(0 500.0 52.0)'>000</text><text x='726.0' y='112.6' text-anchor='middle' transform='rotate(30 726.0 112.6)'>030</text><text x='891.4' y='278.0' text-anchor='middle' transform='rotate(60 891.4 278.0)'>060</text><text x='952.0' y='504.0' text-anchor='middle' transform='rotate(90 952.0 504.0)'>090</text><text x='891.4' y='730.0' text-anchor='middle' transform='rotate(120 891.4 730.0)'>120</text><text x='726.0' y='895.4' text-anchor='middle' transform='rotate(150 726.0 895.4)'>150</text><text x='500.0' y='956.0' text-anchor='middle' transform='rotate(180 500.0 956.0)'>180</text><text x='274.0' y='895.4' text-anchor='middle' transform='rotate(210 274.0 895.4)'>210</text><text x='108.6' y='730.0' text-anchor='middle' transform='rotate(240 108.6 730.0)'>240</text><text x='48.0' y='504.0' text-anchor='middle' transform='rotate(270 48.0 504.0)'>270</text><text x='108.6' y='278.0' text-anchor='middle' transform='rotate(300 108.6 278.0)'>300</text><text x='274.0' y='112.6' text-anchor='middle' transform='rotate(330 274.0 112.6)'>330</text></g></g><g><animateTransform attributeName='transform' type='rotate' from='360 500 500' to='0 500 500' dur='260s' repeatCount='indefinite'/><circle cx='500' cy='500' r='410' stroke-dasharray='2 10' stroke-opacity='.34'/><circle cx='500' cy='500' r='388' stroke-opacity='.1'/><circle cx='500' cy='500' r='398' stroke-width='3' stroke-dasharray='70 2431' stroke-opacity='.6'/><circle cx='640.2' cy='114.7' r='3.5' fill='%23EDEBE6' stroke='none'/><circle cx='640.2' cy='114.7' r='11' stroke-opacity='.45'/><circle cx='763.5' cy='814.1' r='3.5' fill='%23EDEBE6' stroke='none'/><circle cx='763.5' cy='814.1' r='11' stroke-opacity='.45'/><circle cx='94.0' cy='557.1' r='3.5' fill='%23EDEBE6' stroke='none'/><circle cx='94.0' cy='557.1' r='11' stroke-opacity='.45'/></g><g><animateTransform attributeName='transform' type='rotate' from='0 500 500' to='360 500 500' dur='90s' repeatCount='indefinite'/><circle cx='500' cy='500' r='372' stroke-dasharray='1 5' stroke-opacity='.22'/><circle cx='500' cy='500' r='366' stroke-width='1.5' stroke-dasharray='18 120' stroke-opacity='.35'/></g><path d='M4 500H70M930 500H996M500 4V70M500 930V996M486 22H514M486 978H514M22 486V514M978 486V514' stroke-opacity='.42'/></svg>");
+      --orbit-still: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000' fill='none' stroke='%23EDEBE6' stroke-width='1'><g><circle cx='500' cy='500' r='492' stroke-opacity='.14'/><circle cx='500' cy='500' r='470' stroke-width='7' stroke-dasharray='0.9 15.51' stroke-opacity='.32'/><circle cx='500' cy='500' r='470' stroke-width='16' stroke-dasharray='1.3 80.73' stroke-opacity='.55'/><circle cx='500' cy='500' r='440' stroke-width='2' stroke-dasharray='240 451' stroke-opacity='.42'/><g fill='%23EDEBE6' fill-opacity='.42' stroke='none' font-family='Helvetica Neue,Arial,sans-serif' font-size='11' letter-spacing='2'><text x='500.0' y='52.0' text-anchor='middle' transform='rotate(0 500.0 52.0)'>000</text><text x='726.0' y='112.6' text-anchor='middle' transform='rotate(30 726.0 112.6)'>030</text><text x='891.4' y='278.0' text-anchor='middle' transform='rotate(60 891.4 278.0)'>060</text><text x='952.0' y='504.0' text-anchor='middle' transform='rotate(90 952.0 504.0)'>090</text><text x='891.4' y='730.0' text-anchor='middle' transform='rotate(120 891.4 730.0)'>120</text><text x='726.0' y='895.4' text-anchor='middle' transform='rotate(150 726.0 895.4)'>150</text><text x='500.0' y='956.0' text-anchor='middle' transform='rotate(180 500.0 956.0)'>180</text><text x='274.0' y='895.4' text-anchor='middle' transform='rotate(210 274.0 895.4)'>210</text><text x='108.6' y='730.0' text-anchor='middle' transform='rotate(240 108.6 730.0)'>240</text><text x='48.0' y='504.0' text-anchor='middle' transform='rotate(270 48.0 504.0)'>270</text><text x='108.6' y='278.0' text-anchor='middle' transform='rotate(300 108.6 278.0)'>300</text><text x='274.0' y='112.6' text-anchor='middle' transform='rotate(330 274.0 112.6)'>330</text></g></g><g><circle cx='500' cy='500' r='410' stroke-dasharray='2 10' stroke-opacity='.34'/><circle cx='500' cy='500' r='388' stroke-opacity='.1'/><circle cx='500' cy='500' r='398' stroke-width='3' stroke-dasharray='70 2431' stroke-opacity='.6'/><circle cx='640.2' cy='114.7' r='3.5' fill='%23EDEBE6' stroke='none'/><circle cx='640.2' cy='114.7' r='11' stroke-opacity='.45'/><circle cx='763.5' cy='814.1' r='3.5' fill='%23EDEBE6' stroke='none'/><circle cx='763.5' cy='814.1' r='11' stroke-opacity='.45'/><circle cx='94.0' cy='557.1' r='3.5' fill='%23EDEBE6' stroke='none'/><circle cx='94.0' cy='557.1' r='11' stroke-opacity='.45'/></g><g><circle cx='500' cy='500' r='372' stroke-dasharray='1 5' stroke-opacity='.22'/><circle cx='500' cy='500' r='366' stroke-width='1.5' stroke-dasharray='18 120' stroke-opacity='.35'/></g><path d='M4 500H70M930 500H996M500 4V70M500 930V996M486 22H514M486 978H514M22 486V514M978 486V514' stroke-opacity='.42'/></svg>");
+
+      --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+      --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+      --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+
+      --font: "Telegraf", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+      /* Icons, drawn once, painted with currentColor through masks */
+      --i-arrow: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M4 12h15M13 6l6 6-6 6'/></svg>");
+      --i-download: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 4v11M7 10l5 5 5-5M5 20h14'/></svg>");
+      --i-upload: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 20V9M7 14l5-5 5 5M5 4h14'/></svg>");
+      --i-dice: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><rect x='4' y='4' width='16' height='16' rx='3' fill='none' stroke='black' stroke-width='1.8'/><circle cx='9' cy='9' r='1.4'/><circle cx='15' cy='9' r='1.4'/><circle cx='12' cy='12' r='1.4'/><circle cx='9' cy='15' r='1.4'/><circle cx='15' cy='15' r='1.4'/></svg>");
+      --i-chevron: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>");
+
+      color-scheme: dark;
+
+      /* Visible screen height. Old mobile browsers (no dvh) use vh, and the
+         script below swaps in the real innerHeight so toolbars never crop the layout. */
+      --app-h: 100vh;
+    }
+
+    @supports (height: 1dvh) {
+      :root {
+        --app-h: 100dvh;
+      }
+    }
+
+    /* The mat surface, shared by the welcome layer and the editor so the hand-off never changes ground */
+    #fa1n-welcome .fw-mat,
+    #root>div {
+      background-color: var(--obsidian) !important;
+      background-image:
+        radial-gradient(ellipse 60% 70% at 66% 42%, rgba(38, 38, 40, 0.95), transparent 72%),
+        radial-gradient(ellipse 40% 34% at 70% 18%, rgba(237, 235, 230, 0.07), transparent 70%),
+        radial-gradient(ellipse 90% 90% at 50% 50%, var(--forest), var(--obsidian) 100%),
+        linear-gradient(var(--grid-major) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+        linear-gradient(var(--grid-minor) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px),
+        var(--grain) !important;
+      background-size: 100% 100%, 100% 100%, 100% 100%, 120px 120px, 120px 120px, 24px 24px, 24px 24px, 180px 180px !important;
+      background-position: 0 0 !important;
+    }
+
+    html,
+    body {
+      margin: 0;
+      background-color: var(--mat);
+      color: var(--ink);
+      font-family: var(--font);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      caret-color: var(--mat);
+    }
+
+    html.fa1n-welcome-on,
+    html.fa1n-welcome-on body {
+      overflow: hidden;
+    }
+
+    #root,
+    #root * {
+      font-family: var(--font) !important;
+    }
+
+    ::selection {
+      background: var(--signal);
+      color: var(--ink);
+    }
+
+    /* ───────────── Welcome: the mat before the work starts ───────────── */
+    #fa1n-welcome {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      color: var(--mat-ink);
+      font-family: var(--font);
+      overflow: hidden;
+    }
+
+    #fa1n-welcome[hidden] {
+      display: none;
+    }
+
+    #fa1n-welcome .fw-mat {
+      position: absolute;
+      inset: 0;
+    }
+
+    #fa1n-welcome .fw-ruler {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      color: var(--mat-ink-3);
+      font-size: 10px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+
+    #fa1n-welcome .fw-ruler--top {
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background:
+        repeating-linear-gradient(90deg, var(--mat-ink-3) 0 1px, transparent 1px 120px) 0 0 / 100% 18px no-repeat,
+        repeating-linear-gradient(90deg, var(--grid-major) 0 1px, transparent 1px 24px) 0 0 / 100% 8px no-repeat;
+      border-bottom: 1px solid var(--grid-major);
+    }
+
+    #fa1n-welcome .fw-ruler--left {
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: 28px;
+      background:
+        repeating-linear-gradient(180deg, var(--mat-ink-3) 0 1px, transparent 1px 120px) 0 0 / 18px 100% no-repeat,
+        repeating-linear-gradient(180deg, var(--grid-major) 0 1px, transparent 1px 24px) 0 0 / 8px 100% no-repeat;
+      border-right: 1px solid var(--grid-major);
+    }
+
+    #fa1n-welcome .fw-ruler span {
+      position: absolute;
+      line-height: 1;
+    }
+
+    #fa1n-welcome .fw-ruler--top span {
+      top: 15px;
+      transform: translateX(4px);
+    }
+
+    #fa1n-welcome .fw-ruler--left span {
+      left: 14px;
+      transform: translateY(4px);
+    }
+
+    #fa1n-welcome .fw-guides {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      color: var(--mat-ink);
+    }
+
+    #fa1n-welcome .fw-stage {
+      position: relative;
+      z-index: 2;
+      height: 100%;
+      box-sizing: border-box;
+      display: grid;
+      grid-template-columns: 144px minmax(0, 7fr) minmax(0, 5fr) 96px;
+      grid-template-rows: 96px minmax(0, 1fr) 96px;
+    }
+
+    #fa1n-welcome .fw-brand {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: center;
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1;
+      color: var(--mat-ink);
+    }
+
+    #fa1n-welcome .fw-copy {
+      grid-column: 2;
+      grid-row: 2;
+      align-self: center;
+      max-width: 640px;
+      padding-right: 48px;
+    }
+
+    #fa1n-welcome h1 {
+      margin: 0;
+      font-size: clamp(40px, 4.6vw, 72px);
+      font-weight: 400;
+      line-height: 1.02;
+      letter-spacing: -0.035em;
+      color: var(--mat-ink);
+      text-wrap: balance;
+    }
+
+    #fa1n-welcome .fw-line {
+      display: block;
+      overflow: hidden;
+      padding-bottom: 0.06em;
+      margin-bottom: -0.06em;
+    }
+
+    #fa1n-welcome .fw-line>span {
+      display: block;
+    }
+
+    #fa1n-welcome h1 b {
+      font-weight: 700;
+    }
+
+    #fa1n-welcome .fw-lead {
+      margin: 28px 0 0;
+      max-width: 44ch;
+      font-size: 18px;
+      line-height: 1.5;
+      color: var(--mat-ink-2);
+      text-wrap: pretty;
+    }
+
+    #fa1n-welcome .fw-fact {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin: 22px 0 0;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--mat-ink-2);
+    }
+
+    #fa1n-welcome .fw-fact::before {
+      content: "";
+      flex: none;
+      width: 28px;
+      height: 9px;
+      background:
+        linear-gradient(currentColor, currentColor) 0 50% / 100% 1px no-repeat,
+        linear-gradient(currentColor, currentColor) 0 0 / 1px 100% no-repeat,
+        linear-gradient(currentColor, currentColor) 100% 0 / 1px 100% no-repeat;
+    }
+
+    #fa1n-welcome .fw-start {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 40px;
+      min-height: 56px;
+      padding: 0 26px 0 28px;
+      border: 0;
+      border-radius: 3px;
+      background: var(--signal);
+      color: var(--ink);
+      font: 700 17px/1 var(--font);
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 22px -10px rgba(0, 0, 0, 0.7);
+      transition: background-color 150ms var(--ease-out), transform 160ms var(--ease-out), box-shadow 150ms var(--ease-out);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #fa1n-welcome .fw-start::after {
+      content: "";
+      width: 20px;
+      height: 20px;
+      background-color: currentColor;
+      -webkit-mask: var(--i-arrow) center / contain no-repeat;
+      mask: var(--i-arrow) center / contain no-repeat;
+      transition: transform 150ms var(--ease-out);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #fa1n-welcome .fw-start:hover {
+        background: var(--signal-hover);
+        transform: translateY(-1px);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 14px 26px -12px rgba(0, 0, 0, 0.8);
+      }
+
+      #fa1n-welcome .fw-start:hover::after {
+        transform: translateX(3px);
+      }
+    }
+
+    #fa1n-welcome .fw-start:active {
+      transform: scale(0.97);
+      transition-duration: 90ms;
+    }
+
+    #fa1n-welcome .fw-start:focus-visible {
+      outline: 2px solid var(--mat-ink);
+      outline-offset: 3px;
+    }
+
+    #fa1n-welcome .fw-print {
+      grid-column: 3;
+      grid-row: 2;
+      align-self: center;
+      justify-self: center;
+      position: relative;
+      margin: 0;
+      width: min(100%, calc(min(calc(var(--app-h) * 0.68), 640px) * var(--fw-ratio, 0.75)));
+    }
+
+    #fa1n-welcome .fw-sheet {
+      position: relative;
+      aspect-ratio: var(--fw-aspect, 3 / 4);
+      background: #0a0a0a;
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.08),
+        0 2px 4px rgba(0, 0, 0, 0.28),
+        0 30px 56px -22px rgba(0, 0, 0, 0.75);
+      will-change: transform;
+    }
+
+    #fa1n-welcome .fw-sheet canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .fw-tape,
+    #root>div>div:last-child>div[style*="line-height: 0"]::before {
+      content: "";
+      position: absolute;
+      top: -13px;
+      left: 50%;
+      width: 104px;
+      height: 26px;
+      transform: translateX(-50%);
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.22), transparent 28%, rgba(0, 0, 0, 0.06) 64%, rgba(255, 255, 255, 0.16)),
+        var(--tape);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    .fw-ticket,
+    #root>div>div:last-child>div[style*="line-height: 0"][data-size]::after {
+      position: absolute;
+      left: 50%;
+      bottom: -12px;
+      transform: translateX(-50%);
+      padding: 7px 10px 6px;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.24), transparent 30%, rgba(0, 0, 0, 0.05) 70%, rgba(255, 255, 255, 0.14)),
+        var(--ticket);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+      color: var(--tape-ink);
+      font-family: var(--font);
+      font-size: 11px;
+      font-weight: 700;
+      font-style: normal;
+      letter-spacing: 0.08em;
+      line-height: 1;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    #root>div>div:last-child>div[style*="line-height: 0"][data-size]::after {
+      content: attr(data-size);
+    }
+
+    #fa1n-welcome .fw-dim {
+      position: absolute;
+      color: var(--mat-ink-2);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      pointer-events: none;
+    }
+
+    #fa1n-welcome .fw-dim--w {
+      left: 0;
+      right: 0;
+      top: -36px;
+      height: 11px;
+      background:
+        linear-gradient(currentColor, currentColor) 0 50% / 100% 1px no-repeat,
+        linear-gradient(currentColor, currentColor) 0 0 / 1px 100% no-repeat,
+        linear-gradient(currentColor, currentColor) 100% 0 / 1px 100% no-repeat;
+    }
+
+    #fa1n-welcome .fw-dim--h {
+      top: 0;
+      bottom: 0;
+      right: -36px;
+      width: 11px;
+      background:
+        linear-gradient(currentColor, currentColor) 50% 0 / 1px 100% no-repeat,
+        linear-gradient(currentColor, currentColor) 0 0 / 100% 1px no-repeat,
+        linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+    }
+
+    #fa1n-welcome .fw-dim span {
+      position: absolute;
+      padding: 0 8px;
+      background: var(--mat);
+      white-space: nowrap;
+    }
+
+    #fa1n-welcome .fw-dim--w span {
+      left: 50%;
+      top: 0;
+      transform: translateX(-50%);
+    }
+
+    #fa1n-welcome .fw-dim--h span {
+      top: 50%;
+      left: 0;
+      padding: 8px 0;
+      writing-mode: vertical-rl;
+      transform: translateY(-50%);
+    }
+
+    #fa1n-welcome .fw-sign {
+      grid-column: 2 / 4;
+      grid-row: 3;
+      align-self: center;
+      margin: 0;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--mat-ink-3);
+    }
+
+    /* Entrance, once on load: the words rise out of their masks, the print settles, the tape presses, the dimensions draw */
+    @keyframes fwRise {
+      from {
+        transform: translateY(108%);
+      }
+    }
+
+    @keyframes fwFadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(12px);
+      }
+    }
+
+    @keyframes fwSettle {
+      from {
+        transform: scale(0.98);
+      }
+    }
+
+    @keyframes fwTape {
+      from {
+        opacity: 0;
+        transform: translateX(-50%) scale(1.08);
+      }
+    }
+
+    @keyframes fwDrawX {
+      from {
+        clip-path: inset(0 50% 0 50%);
+      }
+    }
+
+    @keyframes fwDrawY {
+      from {
+        clip-path: inset(50% 0 50% 0);
+      }
+    }
+
+    @keyframes fwFade {
+      from {
+        opacity: 0;
+      }
+    }
+
+    #fa1n-welcome .fw-line>span {
+      animation: fwRise 700ms var(--ease-enter) both;
+    }
+
+    #fa1n-welcome .fw-line:nth-child(2)>span {
+      animation-delay: 80ms;
+    }
+
+    #fa1n-welcome .fw-lead {
+      animation: fwFadeUp 520ms var(--ease-enter) 420ms both;
+    }
+
+    #fa1n-welcome .fw-fact {
+      animation: fwFadeUp 520ms var(--ease-enter) 480ms both;
+    }
+
+    #fa1n-welcome .fw-start {
+      animation: fwFadeUp 520ms var(--ease-enter) 540ms both;
+    }
+
+    #fa1n-welcome .fw-sheet {
+      animation: fwSettle 900ms var(--ease-enter) both;
+    }
+
+    #fa1n-welcome .fw-tape,
+    #fa1n-welcome .fw-ticket {
+      animation: fwTape 260ms var(--ease-out) 640ms both;
+    }
+
+    #fa1n-welcome .fw-ticket {
+      animation-delay: 720ms;
+    }
+
+    #fa1n-welcome .fw-dim--w {
+      animation: fwDrawX 520ms var(--ease-enter) 760ms both;
+    }
+
+    #fa1n-welcome .fw-dim--h {
+      animation: fwDrawY 520ms var(--ease-enter) 820ms both;
+    }
+
+    #fa1n-welcome .fw-guides,
+    #fa1n-welcome .fw-sign {
+      animation: fwFade 600ms var(--ease-out) 300ms both;
+    }
+
+    /* Leaving: the copy clears first, then the mat layer lets the editor through while the print travels */
+    #fa1n-welcome.is-leaving .fw-copy,
+    #fa1n-welcome.is-leaving .fw-brand,
+    #fa1n-welcome.is-leaving .fw-sign,
+    #fa1n-welcome.is-leaving .fw-dim,
+    #fa1n-welcome.is-leaving .fw-guides,
+    #fa1n-welcome.is-leaving .fw-ruler {
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+      animation: none;
+    }
+
+    #fa1n-welcome.is-leaving .fw-ruler {
+      transform: none;
+    }
+
+    #fa1n-welcome.is-leaving .fw-mat {
+      opacity: 0;
+      transition: opacity 320ms var(--ease-out) 120ms;
+    }
+
+    #fa1n-welcome.is-leaving {
+      pointer-events: none;
+    }
+
+    @keyframes fa1nSheetIn {
+      from {
+        opacity: 0;
+        transform: translateX(-28px);
+      }
+    }
+
+    @keyframes fa1nFadeIn {
+      from {
+        opacity: 0;
+      }
+    }
+
+    html.fa1n-handoff #root>div>div:first-child {
+      animation: fa1nSheetIn 520ms var(--ease-enter) 60ms both;
+    }
+
+    html.fa1n-handoff #root>div>div:last-child>div:first-child {
+      animation: fa1nFadeIn 360ms var(--ease-out) 260ms both;
+    }
+
+    html.fa1n-handoff:not(.fa1n-landed) #root>div>div:last-child>div[style*="line-height: 0"] {
+      opacity: 0;
+    }
+
+    @media (max-width: 900px) {
+      #fa1n-welcome .fw-stage {
+        display: flex;
+        flex-direction: column;
+        padding: 40px 20px 24px 40px;
+        gap: 0;
+      }
+
+      #fa1n-welcome .fw-ruler--top {
+        height: 22px;
+      }
+
+      #fa1n-welcome .fw-ruler--left {
+        width: 22px;
+      }
+
+      #fa1n-welcome .fw-ruler--top span {
+        top: 11px;
+      }
+
+      #fa1n-welcome .fw-ruler--left span {
+        left: 10px;
+      }
+
+      #fa1n-welcome .fw-brand {
+        align-self: flex-start;
+        font-size: 18px;
+        margin-bottom: 20px;
+      }
+
+      #fa1n-welcome .fw-copy {
+        display: contents;
+      }
+
+      #fa1n-welcome h1 {
+        order: 1;
+        font-size: clamp(30px, 8.6vw, 44px);
+        max-width: 14ch;
+      }
+
+      #fa1n-welcome .fw-print {
+        /* The print itself sits on the exact centre line of the screen */
+        --fw-pw: min(calc(100vw - 104px), calc(calc(var(--app-h) * 0.42) * var(--fw-ratio, 0.75)));
+        order: 2;
+        align-self: flex-start;
+        width: var(--fw-pw);
+        margin: 52px 0 0 calc(50vw - 40px - var(--fw-pw) / 2);
+      }
+
+      #fa1n-welcome .fw-lead {
+        order: 3;
+        margin-top: 24px;
+        font-size: 15px;
+      }
+
+      #fa1n-welcome .fw-fact {
+        order: 4;
+        margin-top: 12px;
+        font-size: 12px;
+      }
+
+      #fa1n-welcome .fw-start {
+        order: 5;
+        margin-top: auto;
+        width: 100%;
+        justify-content: center;
+      }
+
+      #fa1n-welcome .fw-sign {
+        order: 6;
+        margin-top: 16px;
+      }
+
+      #fa1n-welcome .fw-dim--w {
+        top: -28px;
+      }
+
+      #fa1n-welcome .fw-dim--h {
+        right: -30px;
+      }
+
+      #fa1n-welcome .fw-tape {
+        width: 76px;
+        height: 20px;
+        top: -10px;
+      }
+    }
+
+    #fa1n-welcome .fw-dim--hl {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      #fa1n-welcome .fw-dim--hl {
+        display: block;
+        right: auto;
+        left: -26px;
+        animation-delay: 860ms;
+      }
+
+      #fa1n-welcome .fw-dim--hl span {
+        transform: translateY(-50%) rotate(180deg);
+      }
+
+      #fa1n-welcome .fw-dim--h:not(.fw-dim--hl) {
+        right: -26px;
+      }
+
+      /* Finer measuring lines on phones */
+      #fa1n-welcome .fw-dim {
+        color: var(--mat-ink-3);
+        font-size: 10px;
+        font-weight: 400;
+        letter-spacing: 0.06em;
+      }
+
+      #fa1n-welcome .fw-dim--w {
+        background:
+          linear-gradient(currentColor, currentColor) 0 50% / 100% 0.5px no-repeat,
+          linear-gradient(currentColor, currentColor) 0 0 / 0.5px 100% no-repeat,
+          linear-gradient(currentColor, currentColor) 100% 0 / 0.5px 100% no-repeat;
+      }
+
+      #fa1n-welcome .fw-dim--h {
+        background:
+          linear-gradient(currentColor, currentColor) 50% 0 / 0.5px 100% no-repeat,
+          linear-gradient(currentColor, currentColor) 0 0 / 100% 0.5px no-repeat,
+          linear-gradient(currentColor, currentColor) 0 100% / 100% 0.5px no-repeat;
+      }
+    }
+
+    @media (max-width: 900px) and (max-height: 700px) {
+      #fa1n-welcome .fw-lead {
+        display: none;
+      }
+    }
+
+    /* ───────────── Editor: app shell on the mat ───────────── */
+    @media (min-width: 901px) {
+      #root>div {
+        flex-direction: row !important;
+        height: var(--app-h) !important;
+        overflow: hidden !important;
+      }
+    }
+
+    /* ───────────── Control sheet: a sheet of paper resting on the mat ───────────── */
+    #root>div>div:first-child {
+      position: relative;
+      z-index: 5;
+      box-sizing: border-box !important;
+      background: var(--paper) !important;
+      border: 0 !important;
+      color: var(--ink);
+      padding: 22px 20px 28px !important;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.7),
+        0 2px 3px rgba(0, 0, 0, 0.2),
+        0 24px 46px -20px rgba(0, 0, 0, 0.7) !important;
+      scrollbar-width: thin;
+      scrollbar-color: var(--rule-2) transparent;
+    }
+
+    @media (min-width: 901px) {
+
+      #root>div>div:first-child,
+      #root>div>div:first-child[style*="width: 270px"],
+      #root>div>div:first-child[style*="width: 100%"] {
+        width: 336px !important;
+        min-width: 336px !important;
+        max-width: 336px !important;
+        height: calc(var(--app-h) - 32px) !important;
+        margin: 16px 0 16px 16px !important;
+        border-radius: 4px !important;
+        overflow-y: auto !important;
+      }
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar-thumb {
+      background: var(--rule-2);
+      border: 2px solid var(--paper);
+      border-radius: 4px;
+    }
+
+    /* Name row: the working name from --fa1n-name, version as a small printed tag */
+    #root>div>div:first-child>div:first-child {
+      display: flex !important;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0 !important;
+      margin: 0 0 18px !important;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--rule);
+    }
+
+    #root>div>div:first-child>div:first-child::before {
+      content: var(--fa1n-name);
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    #root>div>div:first-child>div:first-child>span {
+      padding: 4px 7px 3px;
+      border: 1px solid var(--rule-2);
+      border-radius: 2px;
+      font-size: 11px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.04em !important;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+      color: var(--ink-3) !important;
+    }
+
+    #root>div>div:first-child>div:nth-child(2) {
+      display: none !important;
+    }
+
+    /* Select Photo sits under Upload: sample photos to try the tool before using your own */
+
+    /* Section rows: the open one lifts, the closed ones recede */
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"] {
+      font-size: 11.5px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.11em !important;
+      color: var(--ink) !important;
+      margin: 8px 0 12px !important;
+      padding: 15px 0 !important;
+      border-top: 1px solid var(--rule) !important;
+      transition: color 150ms var(--ease-out);
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]:has(+ [style*="letter-spacing: 0.14em"]) {
+      color: var(--ink-3) !important;
+      margin-bottom: -8px !important;
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"][style*="margin-top: 0px"] {
+      margin-top: 4px !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child [style*="letter-spacing: 0.14em"]:hover {
+        color: var(--ink) !important;
+      }
+    }
+
+    #root>div>div:first-child span[style*="width: 14px"] {
+      flex: none;
+      width: 16px !important;
+      height: 16px;
+      font-size: 0 !important;
+      background-color: currentColor;
+      -webkit-mask: var(--i-chevron) center / contain no-repeat;
+      mask: var(--i-chevron) center / contain no-repeat;
+      transition: transform 200ms var(--ease-out);
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]>span[style*="width: 14px"] {
+      transform: rotate(180deg);
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]:has(+ [style*="letter-spacing: 0.14em"])>span[style*="width: 14px"] {
+      transform: none;
+    }
+
+    /* Labels, readouts and hints */
+    #root>div>div:first-child [style*="text-transform: uppercase"][style*="letter-spacing: 0.08em"] {
+      font-size: 11.5px !important;
+      font-weight: 400 !important;
+      letter-spacing: 0.06em !important;
+      color: var(--ink-2) !important;
+    }
+
+    #root>div>div:first-child div[style*="justify-content: space-between"]>span[style*="color: rgb(85, 85, 85)"] {
+      display: inline-block;
+      min-width: 38px;
+      padding: 3px 6px 2px;
+      box-sizing: border-box;
+      border: 1px solid var(--rule);
+      border-radius: 2px;
+      background: var(--paper-field);
+      text-align: right;
+      font-size: 11.5px !important;
+      font-weight: 700 !important;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+      color: var(--ink) !important;
+    }
+
+    #root>div>div:first-child div[style*="justify-content: space-between"]:has(> span[style*="color: rgb(85, 85, 85)"]) {
+      align-items: center;
+      margin-bottom: 4px !important;
+    }
+
+    #root>div>div:first-child [style*="font-size: 8px"] {
+      font-size: 12px !important;
+      line-height: 1.45 !important;
+      color: var(--ink-3) !important;
+      margin-bottom: 8px !important;
+    }
+
+    #root>div>div:first-child [style*="color: rgb(119, 119, 119)"],
+    #root>div>div:first-child [style*="color: rgb(187, 187, 187)"] {
+      color: var(--ink-3) !important;
+    }
+
+    #root>div>div:first-child>div[style*="rgb(153, 153, 153)"] {
+      font-size: 12px !important;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3) !important;
+      text-align: center;
+      margin: 8px 0 4px !important;
+    }
+
+    /* ───────────── Buttons ───────────── */
+    #root>div>div:first-child [style*="padding: 7px 12px"] {
+      position: relative;
+      box-sizing: border-box;
+      min-height: 40px;
+      padding: 0 14px !important;
+      border-radius: 3px !important;
+      font-size: 11.5px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.08em !important;
+      text-transform: uppercase !important;
+      line-height: 1 !important;
+      transition: background-color 150ms var(--ease-out), border-color 150ms var(--ease-out), color 150ms var(--ease-out), transform 160ms var(--ease-out) !important;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #root>div>div:first-child button[style*="padding: 7px 12px"],
+    #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"] {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    #root>div>div:first-child [style*="padding: 7px 12px"]:active {
+      transform: scale(0.97);
+      transition-duration: 90ms !important;
+    }
+
+    /* Randomize: ink outline with a die */
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(3),
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(4) {
+      background: transparent !important;
+      border: 1px solid var(--ink) !important;
+      color: var(--ink) !important;
+      margin-bottom: 8px !important;
+    }
+
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(3)::before,
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(4)::before {
+      content: "";
+      flex: none;
+      width: 16px;
+      height: 16px;
+      background-color: currentColor;
+      -webkit-mask: var(--i-dice) center / contain no-repeat;
+      mask: var(--i-dice) center / contain no-repeat;
+      transition: transform 200ms var(--ease-out);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(3):hover,
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(4):hover {
+        background: rgba(21, 32, 27, 0.06) !important;
+        transform: translateY(-1px);
+      }
+
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(3):hover::before,
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(4):hover::before {
+        transform: rotate(90deg);
+      }
+    }
+
+    /* Download inside the sheet: the lit colour */
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:not(:nth-child(3)):not(:nth-child(4)) {
+      min-height: 44px;
+      background: var(--signal) !important;
+      border: 1px solid rgba(21, 32, 27, 0.14) !important;
+      color: var(--ink) !important;
+    }
+
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:not(:nth-child(3)):not(:nth-child(4))::before {
+      content: "";
+      flex: none;
+      width: 16px;
+      height: 16px;
+      background-color: currentColor;
+      -webkit-mask: var(--i-download) center / contain no-repeat;
+      mask: var(--i-download) center / contain no-repeat;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:not(:nth-child(3)):not(:nth-child(4)):hover {
+        background: var(--signal-hover) !important;
+        transform: translateY(-1px);
+      }
+    }
+
+    /* Toggles that are on: mat green with a lit dot */
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"] {
+      background: var(--mat) !important;
+      border: 1px solid var(--mat) !important;
+      color: var(--mat-ink) !important;
+    }
+
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]::before {
+      content: "";
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      margin-top: -3.5px;
+      border-radius: 50%;
+      background: var(--signal);
+      box-shadow: 0 0 0 3px rgba(237, 235, 230, 0.18);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]:hover {
+        background: var(--mat-raised) !important;
+        border-color: var(--mat-raised) !important;
+      }
+    }
+
+    /* Toggles that are off, Undo, Clear */
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"] {
+      background: transparent !important;
+      border: 1px solid var(--rule-2) !important;
+      color: var(--ink-2) !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"]:hover {
+        background: rgba(21, 32, 27, 0.05) !important;
+        border-color: rgba(21, 32, 27, 0.48) !important;
+        color: var(--ink) !important;
+      }
+    }
+
+    /* Upload: solid ink, it is the step that makes the work yours */
+    #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"] {
+      display: flex !important;
+      width: 100%;
+      min-height: 46px;
+      background: var(--ink) !important;
+      border: 1px solid var(--ink) !important;
+      color: var(--paper) !important;
+    }
+
+    #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"]::before {
+      content: "";
+      flex: none;
+      width: 16px;
+      height: 16px;
+      background-color: currentColor;
+      -webkit-mask: var(--i-upload) center / contain no-repeat;
+      mask: var(--i-upload) center / contain no-repeat;
+      transition: transform 150ms var(--ease-out);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"]:hover {
+        background: #23302A !important;
+        transform: translateY(-1px);
+      }
+
+      #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"]:hover::before {
+        transform: translateY(-2px);
+      }
+    }
+
+    /* ───────────── Fields, preset grid, swatches ───────────── */
+    #root button[style*="text-align: left"][style*="justify-content: space-between"],
+    #root input[type="text"],
+    #root select {
+      font-size: 12.5px !important;
+      font-weight: 400 !important;
+      background: var(--paper-field) !important;
+      color: var(--ink) !important;
+      border: 1px solid var(--rule-2) !important;
+      border-radius: 3px !important;
+      padding: 11px 12px !important;
+      box-shadow: inset 0 1px 2px rgba(21, 32, 27, 0.05) !important;
+      transition: border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out) !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+
+      #root button[style*="text-align: left"][style*="justify-content: space-between"]:hover,
+      #root input[type="text"]:hover,
+      #root select:hover {
+        border-color: rgba(21, 32, 27, 0.45) !important;
+      }
+    }
+
+    #root input[type="text"]:focus,
+    #root select:focus {
+      outline: none !important;
+      border-color: var(--mat) !important;
+      box-shadow: 0 0 0 3px rgba(237, 235, 230, 0.2) !important;
+    }
+
+    #root div[style*="display: grid"] {
+      background: transparent !important;
+      border: 1px solid var(--rule) !important;
+      border-radius: 3px !important;
+      padding: 8px !important;
+      gap: 6px !important;
+    }
+
+    #root div[style*="display: grid"] img {
+      border-radius: 2px !important;
+      transition: transform 150ms var(--ease-out);
+    }
+
+    #root div[style*="display: grid"] img[style*="1.5px"] {
+      outline: 2px solid var(--mat) !important;
+      outline-offset: 1px !important;
+    }
+
+    #root button[style*="width: 34px"] {
+      border: 1px solid var(--rule-2) !important;
+      border-radius: 3px !important;
+      transition: transform 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+    }
+
+    #root button[style*="width: 34px"][style*="2px solid"] {
+      box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--mat);
+    }
+
+    #root button[style*="width: 34px"]:active {
+      transform: scale(0.94);
+    }
+
+    /* ───────────── Sliders: a steel rule with detents, a cursor that lights when touched ───────────── */
+    #root input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100% !important;
+      height: 26px;
+      margin: 2px 0 0;
+      background: transparent !important;
+      cursor: pointer;
+      accent-color: var(--mat) !important;
+    }
+
+    #root input[type="range"]:focus {
+      outline: none;
+    }
+
+    #root input[type="range"]::-webkit-slider-runnable-track {
+      height: 14px;
+      background:
+        linear-gradient(var(--ink-2), var(--ink-2)) 0 3px / 100% 2px no-repeat,
+        repeating-linear-gradient(90deg, rgba(21, 32, 27, 0.32) 0 1px, transparent 1px 10%) 0 100% / 100% 6px no-repeat;
+    }
+
+    #root input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 11px;
+      height: 20px;
+      margin-top: -5px;
+      border: 0;
+      border-radius: 2px;
+      background: linear-gradient(90deg, transparent 5px, rgba(255, 255, 255, 0.55) 5px 6px, transparent 6px), var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      transition: background-color 120ms var(--ease-out), box-shadow 120ms var(--ease-out);
+    }
+
+    #root input[type="range"]:hover::-webkit-slider-thumb,
+    #root input[type="range"]:active::-webkit-slider-thumb,
+    #root input[type="range"]:focus-visible::-webkit-slider-thumb {
+      background: linear-gradient(90deg, transparent 5px, rgba(21, 32, 27, 0.55) 5px 6px, transparent 6px), var(--signal);
+      box-shadow: inset 0 0 0 1px var(--ink), 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    #root input[type="range"]:focus-visible::-webkit-slider-thumb {
+      box-shadow: inset 0 0 0 1px var(--ink), 0 0 0 3px rgba(237, 235, 230, 0.35);
+    }
+
+    #root input[type="range"]::-moz-range-track {
+      height: 2px;
+      background: var(--ink-2);
+    }
+
+    #root input[type="range"]::-moz-range-thumb {
+      width: 11px;
+      height: 20px;
+      border: 0;
+      border-radius: 2px;
+      background: var(--ink);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
+
+    #root input[type="range"]:hover::-moz-range-thumb,
+    #root input[type="range"]:active::-moz-range-thumb,
+    #root input[type="range"]:focus-visible::-moz-range-thumb {
+      background: var(--signal);
+      box-shadow: inset 0 0 0 1px var(--ink);
+    }
+
+    /* ───────────── Changelog and the size ticket ───────────── */
+    #root>div>div:first-child>div[style*="margin-bottom: 14px"]:has(> div > span[style*="color: rgb(187, 187, 187)"])>div {
+      font-size: 12px !important;
+      line-height: 1.5 !important;
+    }
+
+    #root>div>div:first-child>div[style*="margin-bottom: 14px"]:has(> div > span[style*="color: rgb(187, 187, 187)"])>div:first-child {
+      font-weight: 700;
+      color: var(--ink) !important;
+    }
+
+    #root>div>div:first-child>div[style*="margin-bottom: 14px"]:has(> div > span[style*="color: rgb(187, 187, 187)"]) span {
+      font-weight: 400;
+      font-variant-numeric: tabular-nums;
+      color: var(--ink-3) !important;
+    }
+
+    #root>div>div:first-child>div[style*="margin-top: 28px"] {
+      margin-top: 22px !important;
+      padding: 0 !important;
+      border-top: 0 !important;
+    }
+
+    #root>div>div:first-child>div[style*="margin-top: 28px"]>div {
+      display: inline-block;
+      padding: 7px 10px 6px;
+      background:
+        linear-gradient(90deg, rgba(255, 255, 255, 0.22), transparent 30%, rgba(0, 0, 0, 0.05) 70%, rgba(255, 255, 255, 0.14)),
+        var(--tape);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.16);
+      font-size: 11px !important;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-variant-numeric: tabular-nums;
+      color: var(--tape-ink) !important;
+    }
+
+    /* ───────────── Stage: the print taped to the mat ───────────── */
+    #root>div>div:last-child {
+      position: relative !important;
+      flex: 1 1 0% !important;
+      isolation: isolate;
+      background: transparent !important;
+    }
+
+    @media (min-width: 901px) {
+      #root>div>div:last-child {
+        padding: 80px 64px 68px !important;
+      }
+
+      /* Top rule of the mat, aligned to the same grid as the ground */
+      #root>div>div:last-child::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: 18px;
+        z-index: 0;
+        pointer-events: none;
+        border-bottom: 1px solid var(--grid-major);
+        background:
+          repeating-linear-gradient(90deg, var(--mat-ink-3) 0 1px, transparent 1px 120px) 0 0 / 100% 18px no-repeat,
+          repeating-linear-gradient(90deg, var(--grid-major) 0 1px, transparent 1px 24px) 0 0 / 100% 7px no-repeat;
+        background-attachment: fixed;
+      }
+    }
+
+    #root>div>div:last-child>div[style*="line-height: 0"] {
+      position: relative;
+      z-index: 1;
+      box-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.08),
+        0 2px 4px rgba(0, 0, 0, 0.28),
+        0 30px 56px -22px rgba(0, 0, 0, 0.75) !important;
+    }
+
+    #root>div>div:last-child>div[style*="line-height: 0"]>canvas {
+      border-radius: 0 !important;
+    }
+
+    /* Signature printed in the mat margin of the stage, away from the work */
+    #root>div>div:last-child::after {
+      content: var(--fa1n-sign);
+      position: absolute;
+      left: 28px;
+      bottom: 24px;
+      z-index: 1;
+      line-height: 1;
+      white-space: pre;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--mat-ink-3);
+      pointer-events: none;
+    }
+
+    /* Top-right action: Download PNG, the lit colour */
+    #root>div>div:last-child>div:first-child {
+      top: 28px !important;
+      right: 28px !important;
+      gap: 10px !important;
+      z-index: 6 !important;
+    }
+
+    #root>div>div:last-child>div:first-child>a {
+      display: none !important;
+    }
+
+    #root>div>div:last-child>div:first-child>button {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 9px;
+      min-height: 44px;
+      padding: 0 18px 0 16px !important;
+      background: var(--signal) !important;
+      color: var(--ink) !important;
+      border: 1px solid rgba(21, 32, 27, 0.16) !important;
+      border-radius: 3px !important;
+      font-size: 13px !important;
+      font-weight: 700 !important;
+      letter-spacing: 0.02em !important;
+      text-transform: none !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 22px -10px rgba(0, 0, 0, 0.7) !important;
+      transition: background-color 150ms var(--ease-out), transform 160ms var(--ease-out) !important;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #root>div>div:last-child>div:first-child>button::before {
+      content: "";
+      width: 17px;
+      height: 17px;
+      background-color: currentColor;
+      -webkit-mask: var(--i-download) center / contain no-repeat;
+      mask: var(--i-download) center / contain no-repeat;
+      transition: transform 150ms var(--ease-out);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:last-child>div:first-child>button:hover {
+        background: var(--signal-hover) !important;
+        transform: translateY(-1px);
+      }
+
+      #root>div>div:last-child>div:first-child>button:hover::before {
+        transform: translateY(2px);
+      }
+    }
+
+    #root>div>div:last-child>div:first-child>button:active {
+      transform: scale(0.97);
+      transition-duration: 90ms !important;
+    }
+
+    #root>div>div:last-child>div[style*="max-width: 280px"] {
+      display: none !important;
+    }
+
+    /* ───────────── Focus ───────────── */
+    #root>div>div:first-child button:focus-visible,
+    #root>div>div:first-child label:focus-within,
+    #root>div>div:first-child a:focus-visible {
+      outline: 2px solid var(--mat) !important;
+      outline-offset: 2px !important;
+    }
+
+    #root>div>div:last-child button:focus-visible {
+      outline: 2px solid var(--mat-ink) !important;
+      outline-offset: 3px !important;
+    }
+
+    /* ───────────── Phone and tablet: the print pinned on top, the sheet scrolls under it ───────────── */
+    @media (max-width: 900px) {
+
+      html,
+      body,
+      #root {
+        overflow-x: hidden !important;
+      }
+
+      #root>div {
+        flex-direction: column-reverse !important;
+        min-height: var(--app-h) !important;
+        background-attachment: scroll !important;
+      }
+
+      #root>div>div:last-child {
+        position: sticky !important;
+        top: 0 !important;
+        z-index: 30 !important;
+        height: calc(var(--app-h) * 0.46) !important;
+        padding: 58px 12px 34px !important;
+        box-sizing: border-box !important;
+        background-color: var(--mat) !important;
+        background-image:
+          linear-gradient(var(--grid-major) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid-major) 1px, transparent 1px),
+          linear-gradient(var(--grid-minor) 1px, transparent 1px),
+          linear-gradient(90deg, var(--grid-minor) 1px, transparent 1px) !important;
+        background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px !important;
+        box-shadow: 0 12px 24px -14px rgba(0, 0, 0, 0.8) !important;
+      }
+
+      #root>div>div:last-child>div[style*="line-height: 0"]>canvas {
+        height: calc(calc(var(--app-h) * 0.46) - 104px) !important;
+        width: auto !important;
+        max-width: 84vw !important;
+      }
+
+      #root>div>div:last-child>div[style*="line-height: 0"]::before {
+        width: 76px;
+        height: 20px;
+        top: -10px;
+      }
+
+      #root>div>div:last-child::after {
+        left: 14px;
+        top: 20px;
+        bottom: auto;
+      }
+
+      #root>div>div:last-child>div[style*="line-height: 0"][data-size]::after {
+        bottom: -10px;
+        padding: 5px 8px 4px;
+        font-size: 10px;
+      }
+
+      #root>div>div:last-child>div:first-child {
+        top: 8px !important;
+        right: 10px !important;
+      }
+
+      #root>div>div:last-child>div:first-child>button {
+        min-height: 36px;
+        padding: 0 12px 0 10px !important;
+        font-size: 12px !important;
+      }
+
+      #root>div>div:first-child {
+        position: relative !important;
+        z-index: 10 !important;
+        width: auto !important;
+        margin: 0 !important;
+        border-radius: 4px 4px 0 0 !important;
+        padding-top: 20px !important;
+      }
+
+      #root>div>div:first-child [style*="padding: 7px 12px"] {
+        min-height: 44px;
+      }
+    }
+
+    /* ───────────── Reduced motion: everything rests, nothing stays hidden ───────────── */
+    @media (prefers-reduced-motion: reduce) {
+
+      #fa1n-welcome *,
+      #fa1n-welcome *::before,
+      #fa1n-welcome *::after,
+      #root *,
+      #root *::before,
+      #root *::after,
+      html.fa1n-handoff #root>div>div:first-child,
+      html.fa1n-handoff #root>div>div:last-child>div:first-child {
+        animation: none !important;
+        transition-property: opacity, background-color, border-color, color !important;
+      }
+    }
+
+    /* ═════════════ GALLERY GLASS: the editor as a private viewing room ═════════════
+       Same selectors as the rules above, placed last so they win. The welcome layer keeps its own rules. */
+
+    #root,
+    #root * {
+      font-family: var(--font-ui) !important;
+    }
+
+    #fa1n-welcome .fw-start,
+    #root>div>div:last-child>div:first-child>button {
+      color: var(--obsidian) !important;
+    }
+
+    #fa1n-welcome .fw-dim span {
+      background: transparent;
+      text-shadow: 0 0 6px var(--forest), 0 0 2px var(--forest);
+    }
+
+    /* Floating control surface: layered smoked glass */
+    #root>div>div:first-child {
+      color: var(--text);
+      background: var(--glass), var(--glass-fill) !important;
+      -webkit-backdrop-filter: blur(28px) saturate(150%);
+      backdrop-filter: blur(28px) saturate(150%);
+      border: 1px solid var(--glass-edge) !important;
+      box-shadow:
+        inset 0 1px 0 var(--glass-edge-hi),
+        inset 0 0 0 1px rgba(11, 11, 12, 0.35),
+        0 2px 6px rgba(0, 0, 0, 0.35),
+        0 40px 80px -30px rgba(0, 0, 0, 0.85) !important;
+      padding: 26px 22px 30px !important;
+      scrollbar-color: rgba(237, 235, 230, 0.28) transparent;
+    }
+
+    @media (min-width: 901px) {
+
+      #root>div>div:first-child,
+      #root>div>div:first-child[style*="width: 270px"],
+      #root>div>div:first-child[style*="width: 100%"] {
+        width: 340px !important;
+        min-width: 340px !important;
+        max-width: 340px !important;
+        height: calc(var(--app-h) - 48px) !important;
+        margin: 24px 0 24px 24px !important;
+        border-radius: 24px !important;
+      }
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar-thumb {
+      background: rgba(237, 235, 230, 0.26);
+      border: 2px solid transparent;
+      background-clip: padding-box;
+    }
+
+    /* Name row */
+    #root>div>div:first-child>div:first-child {
+      border-bottom: 1px solid transparent;
+      border-image: linear-gradient(90deg, rgba(237, 235, 230, 0.4), rgba(237, 235, 230, 0.05)) 1;
+    }
+
+    #root>div>div:first-child>div:first-child::before {
+      font-family: "Telegraf", var(--font-ui);
+      font-size: 19px;
+      letter-spacing: 0.14em;
+      color: var(--ivory);
+    }
+
+    #root>div>div:first-child>div:first-child>span {
+      border: 1px solid var(--glass-edge);
+      border-radius: 999px;
+      padding: 4px 9px 3px;
+      color: var(--gold) !important;
+      background: rgba(237, 235, 230, 0.06);
+    }
+
+    /* Sections: micro-labels with hairline separators; content reveals as it opens */
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"] {
+      font-size: 10.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.2em !important;
+      color: var(--ivory) !important;
+      border-top: 0 !important;
+      background: linear-gradient(90deg, rgba(237, 235, 230, 0.32), rgba(237, 235, 230, 0.04) 70%, transparent) top left / 100% 1px no-repeat;
+      padding: 18px 2px 16px !important;
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]:has(+ [style*="letter-spacing: 0.14em"]) {
+      color: var(--text-3) !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child [style*="letter-spacing: 0.14em"]:hover {
+        color: var(--gold-hi) !important;
+      }
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]>span[style*="width: 14px"] {
+      color: var(--gold);
+      transition: transform 360ms var(--spring);
+    }
+
+    @keyframes fa1nReveal {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+        filter: blur(3px);
+      }
+    }
+
+    #root>div>div:first-child>*:not([style*="letter-spacing: 0.14em"]):not(:first-child) {
+      animation: fa1nReveal 320ms var(--ease-out) both;
+    }
+
+    /* Labels, readouts, hints */
+    #root>div>div:first-child [style*="text-transform: uppercase"][style*="letter-spacing: 0.08em"] {
+      font-size: 10.5px !important;
+      font-weight: 500 !important;
+      letter-spacing: 0.14em !important;
+      color: var(--text-2) !important;
+    }
+
+    #root>div>div:first-child div[style*="justify-content: space-between"]>span[style*="color: rgb(85, 85, 85)"] {
+      min-width: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      font-size: 12px !important;
+      font-weight: 500 !important;
+      letter-spacing: 0.02em;
+      color: var(--gold) !important;
+    }
+
+    #root>div>div:first-child [style*="font-size: 8px"],
+    #root>div>div:first-child [style*="color: rgb(119, 119, 119)"],
+    #root>div>div:first-child [style*="color: rgb(187, 187, 187)"],
+    #root>div>div:first-child>div[style*="rgb(153, 153, 153)"] {
+      color: var(--text-3) !important;
+    }
+
+    #root>div>div:first-child [style*="font-size: 8px"] {
+      font-size: 11.5px !important;
+      line-height: 1.5 !important;
+    }
+
+    #root>div>div:first-child>div[style*="margin-bottom: 14px"]:has(> div > span[style*="color: rgb(187, 187, 187)"])>div:first-child {
+      color: var(--ivory) !important;
+    }
+
+    /* Buttons: glass instruments */
+    #root>div>div:first-child [style*="padding: 7px 12px"] {
+      min-height: 42px;
+      border-radius: 12px !important;
+      font-size: 10.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.16em !important;
+      transition: background-color 200ms var(--ease-out), border-color 200ms var(--ease-out), color 200ms var(--ease-out), box-shadow 200ms var(--ease-out), transform 360ms var(--spring) !important;
+    }
+
+    #root>div>div:first-child [style*="padding: 7px 12px"]:active {
+      transform: scale(0.97);
+      transition-duration: 120ms !important;
+    }
+
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(3),
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(4),
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"] {
+      background: linear-gradient(180deg, rgba(237, 235, 230, 0.07), rgba(237, 235, 230, 0.02)) !important;
+      border: 1px solid var(--hair-2) !important;
+      color: var(--ivory) !important;
+      box-shadow: inset 0 1px 0 rgba(237, 235, 230, 0.08) !important;
+    }
+
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"] {
+      color: var(--text-2) !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(3):hover,
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:nth-child(4):hover,
+      #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"]:hover {
+        background: linear-gradient(180deg, rgba(237, 235, 230, 0.12), rgba(237, 235, 230, 0.04)) !important;
+        border-color: rgba(237, 235, 230, 0.45) !important;
+        color: var(--ivory) !important;
+        transform: translateY(-1px);
+      }
+    }
+
+    /* On: emerald glass with a champagne point of light */
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"] {
+      background: linear-gradient(180deg, rgba(54, 54, 58, 0.9), rgba(38, 38, 40, 0.9)) !important;
+      border: 1px solid rgba(237, 235, 230, 0.38) !important;
+      color: var(--ivory) !important;
+      box-shadow: inset 0 1px 0 rgba(237, 235, 230, 0.12), 0 8px 20px -10px rgba(0, 0, 0, 0.7) !important;
+    }
+
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]::before {
+      background: var(--gold);
+      box-shadow: 0 0 0 3px rgba(237, 235, 230, 0.16), 0 0 10px rgba(237, 235, 230, 0.55);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]:hover {
+        background: linear-gradient(180deg, rgba(66, 66, 70, 0.95), rgba(46, 46, 50, 0.95)) !important;
+        border-color: rgba(237, 235, 230, 0.6) !important;
+      }
+    }
+
+    /* Primary actions: champagne */
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:not(:nth-child(3)):not(:nth-child(4)),
+    #root>div>div:last-child>div:first-child>button {
+      background: linear-gradient(180deg, #F4F2ED, #E0DDD6) !important;
+      border: 1px solid rgba(237, 235, 230, 0.45) !important;
+      color: var(--obsidian) !important;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 12px 28px -12px rgba(237, 235, 230, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+
+      #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:not(:nth-child(3)):not(:nth-child(4)):hover,
+      #root>div>div:last-child>div:first-child>button:hover {
+        background: linear-gradient(180deg, #FFFFFF, #ECE9E3) !important;
+      }
+    }
+
+    /* Upload: ivory, the one solid light surface on the panel */
+    #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"] {
+      background: linear-gradient(180deg, #F1ECE1, #E2DACA) !important;
+      border: 1px solid rgba(255, 255, 255, 0.6) !important;
+      color: var(--obsidian) !important;
+      box-shadow: inset 0 1px 0 #fff, 0 10px 24px -12px rgba(0, 0, 0, 0.8) !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"]:hover {
+        background: linear-gradient(180deg, #F7F3EA, #E8E1D2) !important;
+        border-color: rgba(255, 255, 255, 0.8) !important;
+        color: var(--obsidian) !important;
+      }
+    }
+
+    #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"]:active,
+    #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"]:focus-within {
+      color: var(--obsidian) !important;
+    }
+
+    /* Fields */
+    #root button[style*="text-align: left"][style*="justify-content: space-between"],
+    #root input[type="text"],
+    #root select {
+      background: rgba(11, 11, 12, 0.42) !important;
+      color: var(--ivory) !important;
+      border: 1px solid var(--hair-2) !important;
+      border-radius: 12px !important;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    #root input[type="text"]:focus,
+    #root select:focus {
+      border-color: rgba(237, 235, 230, 0.7) !important;
+      box-shadow: 0 0 0 3px rgba(237, 235, 230, 0.16), inset 0 1px 3px rgba(0, 0, 0, 0.35) !important;
+    }
+
+    #root select option {
+      background: var(--forest);
+      color: var(--ivory);
+    }
+
+    #root div[style*="display: grid"] {
+      border: 1px solid var(--hair) !important;
+      border-radius: 14px !important;
+      background: rgba(11, 11, 12, 0.25) !important;
+    }
+
+    #root div[style*="display: grid"] img {
+      border-radius: 8px !important;
+    }
+
+    #root div[style*="display: grid"] img[style*="1.5px"] {
+      outline: 1.5px solid var(--gold) !important;
+    }
+
+    #root button[style*="width: 34px"] {
+      border: 1px solid var(--hair-2) !important;
+      border-radius: 10px !important;
+    }
+
+    #root button[style*="width: 34px"][style*="2px solid"] {
+      box-shadow: 0 0 0 2px var(--forest), 0 0 0 3.5px var(--gold);
+    }
+
+    /* Precision sliders: hairline rail with gold detents, a pearl that settles with a spring */
+    #root input[type="range"]::-webkit-slider-runnable-track {
+      height: 16px;
+      background:
+        linear-gradient(rgba(237, 235, 230, 0.26), rgba(237, 235, 230, 0.26)) 0 7px / 100% 1.5px no-repeat,
+        repeating-linear-gradient(90deg, rgba(237, 235, 230, 0.4) 0 1px, transparent 1px 10%) 0 100% / 100% 4px no-repeat;
+    }
+
+    #root input[type="range"]::-webkit-slider-thumb {
+      width: 15px;
+      height: 15px;
+      margin-top: 0.5px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #FFFDF7, #EDEBE6 55%, #ADAAA3);
+      box-shadow: 0 0 0 1px rgba(11, 11, 12, 0.5), 0 3px 8px rgba(0, 0, 0, 0.55);
+      transition: transform 360ms var(--spring), box-shadow 200ms var(--ease-out);
+    }
+
+    #root input[type="range"]:hover::-webkit-slider-thumb,
+    #root input[type="range"]:active::-webkit-slider-thumb,
+    #root input[type="range"]:focus-visible::-webkit-slider-thumb {
+      background: radial-gradient(circle at 35% 30%, #FFFFFF, #FFFFFF 55%, #9C9A94);
+      box-shadow: 0 0 0 1px rgba(11, 11, 12, 0.5), 0 0 0 5px rgba(237, 235, 230, 0.16), 0 4px 10px rgba(0, 0, 0, 0.6);
+      transform: scale(1.18);
+    }
+
+    #root input[type="range"]::-moz-range-track {
+      height: 1.5px;
+      background: rgba(237, 235, 230, 0.26);
+    }
+
+    #root input[type="range"]::-moz-range-thumb {
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: #EDEBE6;
+    }
+
+    #root input[type="range"]:hover::-moz-range-thumb,
+    #root input[type="range"]:active::-moz-range-thumb {
+      background: var(--gold-hi);
+    }
+
+    /* Size ticket on the panel: tiny editorial metadata */
+    #root>div>div:first-child>div[style*="margin-top: 28px"]>div {
+      background: transparent;
+      border: 1px solid var(--glass-edge);
+      border-radius: 999px;
+      box-shadow: none;
+      padding: 6px 12px 5px;
+      color: var(--gold) !important;
+      font-size: 10.5px !important;
+      letter-spacing: 0.16em;
+    }
+
+    /* ───── The artwork: museum presence ───── */
+    @media (min-width: 901px) {
+      #root>div>div:last-child {
+        padding: 96px 96px 92px !important;
+      }
+
+      #root>div>div:last-child::before {
+        opacity: 0.55;
+      }
+    }
+
+    #root>div>div:last-child>div[style*="line-height: 0"] {
+      box-shadow:
+        0 0 0 1px rgba(237, 235, 230, 0.06),
+        0 4px 10px rgba(0, 0, 0, 0.45),
+        0 50px 90px -30px rgba(0, 0, 0, 0.9),
+        0 0 140px -20px rgba(38, 38, 40, 0.9) !important;
+    }
+
+    /* Gallery frame: a fine champagne line held off the work */
+    #root>div>div:last-child>div[style*="line-height: 0"]::before {
+      top: -16px;
+      left: -16px;
+      width: auto;
+      height: auto;
+      right: -16px;
+      bottom: -16px;
+      transform: none;
+      background: none;
+      border: 1px solid rgba(237, 235, 230, 0.3);
+      box-shadow: inset 0 0 0 1px rgba(11, 11, 12, 0.4);
+      z-index: -1;
+    }
+
+    #root>div>div:last-child>div[style*="line-height: 0"][data-size]::after {
+      bottom: -46px;
+      background: none;
+      box-shadow: none;
+      padding: 0;
+      color: var(--gold);
+      font-family: var(--font-ui);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.24em;
+    }
+
+    #root>div>div:last-child::after {
+      font-family: var(--font-ui);
+      font-weight: 500;
+      letter-spacing: 0.3em;
+      color: var(--text-3);
+    }
+
+    #root>div>div:last-child>div:first-child>button {
+      border-radius: 999px !important;
+      font-size: 12.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.04em !important;
+      padding: 0 20px 0 17px !important;
+      transition: background 200ms var(--ease-out), transform 360ms var(--spring) !important;
+    }
+
+    /* Focus */
+    #root>div>div:first-child button:focus-visible,
+    #root>div>div:first-child label:focus-within,
+    #root>div>div:first-child a:focus-visible,
+    #root>div>div:last-child button:focus-visible {
+      outline: 2px solid var(--gold) !important;
+      outline-offset: 3px !important;
+    }
+
+    ::selection {
+      background: rgba(237, 235, 230, 0.4);
+      color: var(--ivory);
+    }
+
+    /* Phone: the panel is a glass sheet under a pinned viewing window */
+    @media (max-width: 900px) {
+      #root>div>div:last-child {
+        background-color: var(--obsidian) !important;
+        background-image: radial-gradient(ellipse 80% 80% at 50% 50%, rgba(38, 38, 40, 0.95), var(--obsidian) 100%) !important;
+        background-size: 100% 100% !important;
+        border-bottom: 1px solid var(--glass-edge) !important;
+      }
+
+      #root>div>div:last-child>div[style*="line-height: 0"]::before {
+        top: -10px;
+        left: -10px;
+        right: -10px;
+        bottom: -10px;
+      }
+
+      #root>div>div:last-child>div[style*="line-height: 0"][data-size]::after {
+        bottom: -26px;
+        font-size: 9px;
+      }
+
+      #root>div>div:first-child {
+        border-radius: 22px 22px 0 0 !important;
+        border-bottom: 0 !important;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #root>div>div:first-child>* {
+        animation: none !important;
+      }
+    }
+
+    /* ───────────── Ambient light: the room breathes behind the work ─────────────
+       Two soft pools of light drift on a long, uneven loop. Transform only, no blur filter,
+       so it stays on the compositor. Shared by the welcome mat and the editor ground so the
+       hand-off never jumps. Off under reduced motion. */
+    @keyframes fa1nDriftA {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+      30% { transform: translate3d(6%, -4%, 0) scale(1.12); }
+      62% { transform: translate3d(-4%, 5%, 0) scale(1.04); }
+    }
+
+    @keyframes fa1nDriftB {
+      0%, 100% { transform: translate3d(0, 0, 0) scale(1.06); opacity: 0.7; }
+      45% { transform: translate3d(-7%, -3%, 0) scale(1); opacity: 1; }
+      75% { transform: translate3d(3%, 6%, 0) scale(1.1); opacity: 0.8; }
+    }
+
+    #fa1n-welcome .fw-mat::before,
+    #fa1n-welcome .fw-mat::after,
+    #root>div::before,
+    #root>div::after {
+      content: none;
+    }
+
+    #fa1n-welcome .fw-mat::before,
+    #fa1n-welcome .fw-mat::after,
+    html.fa1n-landed #root>div::before,
+    html.fa1n-landed #root>div::after {
+      content: "";
+      position: fixed;
+      inset: -25%;
+      pointer-events: none;
+      will-change: transform;
+    }
+
+    #fa1n-welcome .fw-mat::before,
+    html.fa1n-landed #root>div::before {
+      z-index: 0;
+      background: radial-gradient(closest-side at 64% 40%, rgba(237, 235, 230, 0.085), rgba(237, 235, 230, 0.03) 55%, transparent);
+      animation: fa1nDriftA 34s ease-in-out infinite;
+    }
+
+    #fa1n-welcome .fw-mat::after,
+    html.fa1n-landed #root>div::after {
+      z-index: 0;
+      background: radial-gradient(closest-side at 30% 70%, rgba(237, 235, 230, 0.05), transparent 70%);
+      animation: fa1nDriftB 47s ease-in-out infinite;
+    }
+
+    /* Keep the app's own layers above the light */
+    #root>div>div:first-child {
+      z-index: 5;
+    }
+
+    #root>div>div:last-child {
+      z-index: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      #fa1n-welcome .fw-mat::before,
+      #fa1n-welcome .fw-mat::after,
+      html.fa1n-landed #root>div::before,
+      html.fa1n-landed #root>div::after {
+        animation: none !important;
+      }
+    }
+
+    /* ───────────── Orbit: an instrument ring turning slowly behind the work ───────────── */
+    #fa1n-welcome .fw-orbit {
+      position: absolute;
+      z-index: 1;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      background: var(--orbit) center / contain no-repeat;
+      animation: fwFade 900ms var(--ease-out) 250ms both;
+    }
+
+    #fa1n-welcome.is-leaving .fw-orbit {
+      opacity: 0;
+      transition: opacity 240ms var(--ease-out);
+      animation: none;
+    }
+
+    #root>div>div:last-child::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      right: auto;
+      width: calc(var(--app-h) * 1.18);
+      height: calc(var(--app-h) * 1.18);
+      transform: translate(-50%, -50%);
+      border: 0;
+      z-index: 0;
+      pointer-events: none;
+      opacity: 0.9;
+      background: var(--orbit) center / contain no-repeat !important;
+    }
+
+    @media (max-width: 900px) {
+      #root>div>div:last-child::before {
+        width: calc(var(--app-h) * 0.62);
+        height: calc(var(--app-h) * 0.62);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #fa1n-welcome .fw-orbit,
+      #root>div>div:last-child::before {
+        background-image: var(--orbit-still) !important;
+      }
+    }
+
+    /* Font chips show their own face */
+    #root button[data-font="inter"] { font-family: "Inter", sans-serif !important; letter-spacing: 0.04em !important; }
+    #root button[data-font="grotesk"] { font-family: "Space Grotesk", sans-serif !important; letter-spacing: 0.04em !important; }
+    #root button[data-font="mono"] { font-family: "IBM Plex Mono", monospace !important; letter-spacing: 0.02em !important; }
+    #root button[data-font="playfair"] { font-family: "Playfair Display", serif !important; letter-spacing: 0.04em !important; text-transform: none !important; font-size: 13px !important; }
+    #root button[data-font="serif"] { font-family: "Instrument Serif", serif !important; letter-spacing: 0.02em !important; text-transform: none !important; font-size: 15px !important; }
+    #root button[data-font="telegraf"] { font-family: "Telegraf", sans-serif !important; }
+    #root button[data-font] { flex: 1 1 calc(33.333% - 4px); min-height: 38px !important; }
+
+    /* ───────────── Select Photo: sample gallery under Upload ───────────── */
+    #root>div>div:first-child label[style*="padding: 7px 12px"][style*="solid"] {
+      margin-bottom: 18px !important;
+    }
+
+    #root div[style*="display: grid"] {
+      padding: 10px !important;
+      gap: 10px !important;
+      border-top: 1px solid var(--hair) !important;
+      margin-top: 6px !important;
+      animation: fa1nReveal 280ms var(--ease-out) both;
+    }
+
+    #root div[style*="display: grid"] button {
+      transition: transform 360ms var(--spring) !important;
+    }
+
+    #root div[style*="display: grid"] img {
+      border-radius: 10px !important;
+      outline: 1px solid var(--hair-2) !important;
+      outline-offset: 0 !important;
+      filter: saturate(0.92);
+      transition: transform 360ms var(--spring), filter 200ms var(--ease-out), outline-color 200ms var(--ease-out) !important;
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+      #root div[style*="display: grid"] button:hover img {
+        transform: scale(1.03);
+        filter: none;
+        outline-color: rgba(237, 235, 230, 0.55) !important;
+      }
+    }
+
+    #root div[style*="display: grid"] button:active {
+      transform: scale(0.96);
+    }
+
+    #root div[style*="display: grid"] img[style*="1.5px"] {
+      outline: 1.5px solid var(--ivory) !important;
+      outline-offset: 2px !important;
+    }
+
+    #root div[style*="display: grid"] button>div[style*="font-size: 8px"] {
+      font-size: 10px !important;
+      letter-spacing: 0.04em;
+      margin: 6px 0 0 !important;
+      color: var(--text-3) !important;
+    }
+
+    #root div[style*="display: grid"] button>div[style*="color: rgb(34, 34, 34)"] {
+      color: var(--ivory) !important;
+    }
+
+    /* ───────────── Phone editor: the page never scrolls, only the control sheet does,
+       so the pinned artwork always stays whole at the top ───────────── */
+    @media (max-width: 900px) {
+
+      html,
+      body {
+        height: 100%;
+        overflow: hidden !important;
+        overscroll-behavior: none;
+      }
+
+      #root {
+        height: var(--app-h) !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+      }
+
+      #root>div>div:last-child {
+        position: sticky !important;
+        top: 0 !important;
+      }
+    }
+
+    /* ───────────── Phone: a bigger viewing window and touch-sized sliders ───────────── */
+    @media (max-width: 900px) {
+      #root>div>div:last-child {
+        height: calc(var(--app-h) * 0.56) !important;
+        padding: 54px 10px 34px !important;
+      }
+
+      #root>div>div:last-child>div[style*="line-height: 0"]>canvas {
+        height: calc(calc(var(--app-h) * 0.56) - 98px) !important;
+        max-width: 92vw !important;
+      }
+
+      #root>div>div:last-child::before {
+        width: calc(var(--app-h) * 0.82);
+        height: calc(var(--app-h) * 0.82);
+      }
+
+      /* Sliders: a tall touch strip, a bigger thumb, no browser gesture fighting the drag */
+      #root input[type="range"] {
+        height: 40px;
+        touch-action: pan-y;
+        -webkit-tap-highlight-color: transparent;
+      }
+
+      #root input[type="range"]::-webkit-slider-runnable-track {
+        height: 22px;
+        background:
+          linear-gradient(rgba(237, 235, 230, 0.3), rgba(237, 235, 230, 0.3)) 0 10px / 100% 2px no-repeat,
+          repeating-linear-gradient(90deg, rgba(237, 235, 230, 0.4) 0 1px, transparent 1px 10%) 0 100% / 100% 5px no-repeat;
+      }
+
+      #root input[type="range"]::-webkit-slider-thumb {
+        width: 24px;
+        height: 24px;
+        margin-top: -1px;
+      }
+
+      #root input[type="range"]::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root">
+    <div
+      style="display: flex; background: rgb(236, 231, 225); font-family: system-ui, -apple-system, sans-serif; flex-direction: column-reverse; min-height: 100dvh;">
+      <div
+        style="padding: 24px 18px; background: rgba(255, 255, 255, 0.58); backdrop-filter: blur(24px); flex-shrink: 0; width: 100%; border-top: 1px solid rgba(255, 255, 255, 0.85);">
+        <div style="font-size: 14px; font-weight: 600; margin-bottom: 2px; color: rgb(43, 40, 37);">Brand Asset
+          Generator <span
+            style="font-size: 9px; font-weight: 600; color: rgb(201, 127, 61); letter-spacing: 0.1em;">v1.1</span>
+        </div>
+        <div
+          style="font-size: 9px; color: rgb(110, 104, 96); font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; margin-bottom: 16px;">
+          Tool created by <a href="https://www.stoyanov.works" target="_blank" rel="noopener noreferrer"
+            style="color: rgb(43, 40, 37); text-decoration: none; border-bottom: 1px dotted rgb(110, 104, 96);">Yordan
+            Stoyanov</a></div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: rgba(255, 255, 255, 0.65); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 4px;">Randomize
+          All</button><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: rgba(255, 255, 255, 0.65); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 8px;">Randomize
+          All + Image</button>
+        <div
+          style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 12px; line-height: 1.4;">
+          Shuffles every parameter except chain settings. The + Image variant also picks a random preset image.</div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 0px; padding-top: 0px; border-top-width: medium; border-top-style: none; border-top-color: currentcolor; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Image</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div
+          style="display: none !important; font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">
+          Choose YS Image
+        </div>
+        <div style="margin-bottom: 14px;"><button
+            style="width: 100%; padding: 7px 8px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 14px; background: rgba(255, 255, 255, 0.56); color: rgb(43, 40, 37); cursor: pointer; display: flex; justify-content: space-between; align-items: center; text-align: left;"><span>Select
+              preset image...</span><span
+              style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span></button>
+        </div>
+        <div
+          style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(152, 145, 136); margin-bottom: 14px; text-align: center;">
+          or</div>
+        <div
+          style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">
+          Your Image</div><label
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.75); border-radius: 999px; background: linear-gradient(135deg, rgb(214, 120, 133), rgb(244, 191, 130)); color: rgb(255, 255, 255); cursor: pointer; transition: 0.15s; display: block; text-align: center; margin-bottom: 22px;">Replace
+          Image<input accept="image/*" type="file" style="display: none;"></label>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Image
+              Opacity</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">0.85</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Fade the background image</div><input min="0" max="1" step="0.05" type="range" value="0.85"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Pixelate</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div
+          style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 8px; line-height: 1.4;">
+          Click on the canvas to place pixelation zones</div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Pixel
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">16</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Mosaic block size - larger = blockier</div><input min="2" max="60" step="2" type="range" value="16"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Zone
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">100</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Half-width of each square pixelation zone</div><input min="20" max="400" step="10" type="range" value="100"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 4px;">Stroke
+          On</button>
+        <div style="display: flex; gap: 6px; margin-bottom: 4px;"><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; flex: 1 1 0%;">Undo</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; flex: 1 1 0%;">Clear</button>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61); margin-bottom: 4px;">
+          0 zones placed</div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Frame Text</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Crosshair Frame</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Chain</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 8px;">Chain
+          On</button>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Count</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">11</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Number of circles in the chain</div><input min="3" max="15" step="1" type="range" value="11"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Angle</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">45</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Direction of chain - 0 vertical, 45 diagonal, 90 horizontal</div><input min="0" max="180" step="1"
+            type="range" value="45" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Base
+              Radius</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">250</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Size of the center circle</div><input min="30" max="400" step="5" type="range" value="250"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Size
+              Ratio</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">0.79</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Size multiplier per step - below 1 shrinks outward</div><input min="0.5" max="1.2" step="0.01" type="range"
+            value="0.79" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 4px;">Intersections
+          On</button>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Marker
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">5.0</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Dot size at each adjacent-circle intersection</div><input min="2" max="15" step="0.5" type="range" value="5"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Detection</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;"><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s;">Combined</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Contrast</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Bright</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Dark</button>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Block
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">16</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Analysis grid resolution - smaller = more detail</div><input min="8" max="64" step="4" type="range"
+            value="16" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Threshold</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">30</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Min score to place a circle - higher = fewer, stronger hits</div><input min="0" max="80" step="1"
+            type="range" value="30" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Max
+              Circles</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">80</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Cap on total circles placed</div><input min="5" max="300" step="5" type="range" value="80"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Min
+              Distance</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">40</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Spacing between circle centers - prevents clustering</div><input min="10" max="100" step="5" type="range"
+            value="40" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Shapes</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="display: flex; gap: 4px; margin-bottom: 8px;"><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s;">Circle</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Square</button>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Min
+              Radius</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">4</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Smallest circle size (low-score regions)</div><input min="2" max="30" step="1" type="range" value="4"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Max
+              Radius</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">24</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Largest circle size (high-score regions)</div><input min="10" max="120" step="2" type="range" value="24"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Stroke</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">1.0</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Circle outline thickness</div><input min="0.3" max="3" step="0.1" type="range" value="1"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Size
+              Seed</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">42</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Random seed for size variation - change for different distributions</div><input min="1" max="999" step="1"
+            type="range" value="42" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Label
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">8</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Font size of x,y coordinate labels</div><input min="4" max="30" step="1" type="range" value="8"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Overlay
+              Opacity</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">1.00</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Master opacity for all circles, lines, dots, and text</div><input min="0" max="1" step="0.05" type="range"
+            value="1" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Connections</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Max
+              Distance</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">150</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Circles within this range get connected - 0 hides lines</div><input min="0" max="400" step="10" type="range"
+            value="150" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Line
+              Weight</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">0.8</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Thickness of connecting lines</div><input min="0.2" max="2" step="0.1" type="range" value="0.8"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Palette</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Artboard Size</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Texture / Noise</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Export</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(255, 255, 255, 0.75); border-radius: 999px; background: linear-gradient(135deg, rgb(214, 120, 133), rgb(244, 191, 130)); color: rgb(255, 255, 255); cursor: pointer; transition: 0.15s; width: 100%;">Download
+          PNG</button>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Changelog</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="font-size: 10px; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">v1.1
+            <span style="color: rgb(201, 127, 61);">2026-10-19</span>
+          </div>
+          <div style="font-size: 9px; color: rgb(110, 104, 96); line-height: 1.4; margin-bottom: 6px;">Thank you for
+            around 18,000 visits a month. It inspires me to keep improving this tool and to build more.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Loads about 8x less data on first
+            visit.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Sliders redraw smoothly, even on
+            large sizes.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Works on phones: canvas on top,
+            controls below.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Download PNG works on iPhone and
+            iPad.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Pick preset images from a
+            thumbnail grid.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Clearer image controls: choose a
+            YS image or upload your own.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Edit the four corner texts.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">"Size" is now "Artboard Size".
+          </div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Version number and this changelog.
+          </div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Focused on one tool: Circle
+            Mapper.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Quick Download PNG button at the
+            top right.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Contact line under the canvas, and
+            links to the portfolio.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">New "Buy me a coffee" link.</div>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="font-size: 10px; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">v1.0
+            <span style="color: rgb(201, 127, 61);">2026-04-30</span>
+          </div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">First public release.</div>
+        </div>
+        <div style="margin-top: 28px; padding: 10px 0px; border-top: 1px solid rgba(255, 255, 255, 0.75);">
+          <div style="font-size: 9px; color: rgb(152, 145, 136); font-family: system-ui, -apple-system, sans-serif;">
+            1200x1600 / White / Dark</div>
+        </div>
+      </div>
+      <div
+        style="position: relative; display: flex; align-items: center; justify-content: center; background: transparent; overflow: hidden; padding: 52px 20px 76px;">
+        <div style="position: absolute; top: 18px; right: 18px; z-index: 10; display: flex; gap: 10px;"><a
+            href="https://www.buymeacoffee.com/yordan_stoyanov" target="_blank" rel="noopener noreferrer"
+            style="display: inline-block; text-decoration: none; cursor: pointer; padding: 11px 22px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.03em; border-radius: 999px; background: rgba(255, 255, 255, 0.75); color: rgb(43, 40, 37); border: 1px solid rgba(255, 255, 255, 0.9);">Buy
+            me a coffee</a><button
+            style="display: inline-block; text-decoration: none; cursor: pointer; padding: 11px 22px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; font-weight: 600; letter-spacing: 0.03em; border-radius: 999px; background: linear-gradient(135deg, rgb(214, 120, 133), rgb(244, 191, 130)); color: rgb(255, 255, 255); border: 1px solid rgba(255, 255, 255, 0.65);">Download
+            PNG</button></div>
+        <div style="box-shadow: rgba(45, 36, 26, 0.12) 0px 30px 80px; line-height: 0;"><canvas
+            style="width: 402px; height: 536px; display: block; cursor: crosshair;" width="1200" height="1600"></canvas>
+        </div>
+        <div
+          style="position: absolute; right: 20px; bottom: 18px; max-width: 280px; font-size: 10px; line-height: 1.55; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: rgb(110, 104, 96); text-align: right; letter-spacing: 0.02em; pointer-events: none;">
+          Tool created by <a href="https://www.stoyanov.works" target="_blank" rel="noopener noreferrer"
+            style="color: rgb(43, 40, 37); text-decoration: none; border-bottom: 1px solid rgba(43, 40, 37, 0.3); pointer-events: auto;">Yordan
+            Stoyanov</a><br>Questions, or made something with it? Send it to <a href="mailto:yordan@stoyanov.works"
+            style="color: rgb(43, 40, 37); text-decoration: none; border-bottom: 1px solid rgba(43, 40, 37, 0.3); pointer-events: auto;">yordan@stoyanov.works</a>.
+          Happy to chat.</div>
+      </div>
+    </div>
+    <script>
+      (() => {
+        const historyStack = [];
+        let isUndoing = false;
+
+        // حفظ قيمة أي شريط (Slider) أو حقل نصي قبل تغييره
+        document.addEventListener('pointerdown', (e) => {
+          if (e.target.matches('#root input[type="range"]')) {
+            historyStack.push({ el: e.target, value: e.target.value });
+          }
+        }, true);
+
+        document.addEventListener('keydown', (e) => {
+          if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+            const tag = document.activeElement.tagName.toLowerCase();
+            if (tag === 'input' && document.activeElement.type === 'text') return;
+
+            e.preventDefault();
+
+            // 1. إذا كان هناك مربعات بكسلة مضافة، تراجع عنها أولاً
+            const zonesText = Array.from(document.querySelectorAll('#root div'))
+              .find(d => /^\d+\s+zones?\s+placed$/i.test(d.textContent.trim()));
+            const zoneCount = zonesText ? parseInt(zonesText.textContent, 10) : 0;
+
+            if (zoneCount > 0) {
+              const undoBtn = Array.from(document.querySelectorAll('#root button'))
+                .find(btn => btn.textContent.trim().toLowerCase() === 'undo');
+              if (undoBtn) {
+                undoBtn.click();
+                return;
+              }
+            }
+
+            // 2. التراجع عن آخر شريط (Slider) تم تحريكه
+            if (historyStack.length > 0 && !isUndoing) {
+              isUndoing = true;
+              const last = historyStack.pop();
+              if (document.body.contains(last.el)) {
+                const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+                nativeSetter.call(last.el, last.value);
+                last.el.dispatchEvent(new Event('input', { bubbles: true }));
+                last.el.dispatchEvent(new Event('change', { bubbles: true }));
+              }
+              isUndoing = false;
+            }
+          }
+        });
+      })();
+    </script>
+</body>
+
+</html>
+</div>
+</div>
+</div>
+
+  <!-- Welcome layer: outside #root so React never touches it -->
+  <section id="fa1n-welcome" aria-labelledby="fw-title">
+    <div class="fw-mat" aria-hidden="true"></div>
+    <div class="fw-ruler fw-ruler--top" aria-hidden="true"></div>
+    <div class="fw-ruler fw-ruler--left" aria-hidden="true"></div>
+    <svg class="fw-guides" aria-hidden="true" focusable="false"></svg>
+    <div class="fw-orbit" aria-hidden="true"></div>
+
+    <div class="fw-stage">
+      <p class="fw-brand" data-brand></p>
+
+      <div class="fw-copy">
+        <h1 id="fw-title">
+          <span class="fw-line"><span>Turn your photo into</span></span>
+          <span class="fw-line"><span>a <b>measured</b> poster.</span></span>
+        </h1>
+        <p class="fw-lead"><span data-brand></span> finds the points in your photo and draws circles, coordinates and frames over them, ready to tune and export as&nbsp;PNG.</p>
+        <p class="fw-fact">PNG export in your photo&rsquo;s own shape, or five fixed sizes up to 1400&nbsp;×&nbsp;2000&nbsp;px</p>
+        <button class="fw-start" type="button">Let's start</button>
+      </div>
+
+      <figure class="fw-print">
+        <div class="fw-dim fw-dim--w" aria-hidden="true"><span data-dim-w>1200 px</span></div>
+        <div class="fw-dim fw-dim--h" aria-hidden="true"><span data-dim-h>1600 px</span></div>
+        <div class="fw-dim fw-dim--h fw-dim--hl" aria-hidden="true"><span data-dim-h>1600 px</span></div>
+        <div class="fw-sheet">
+          <canvas width="1200" height="1600" role="img"
+            aria-label="Live preview: a photo overlaid with detected circles, coordinate labels and connecting lines"></canvas>
+          <i class="fw-tape" aria-hidden="true"></i>
+          <i class="fw-ticket" data-ticket>1200 × 1600 px</i>
+        </div>
+      </figure>
+
+      <p class="fw-sign" data-sign></p>
+    </div>
+  </section>
+
+  <script>
+    (() => {
+      const doc = document.documentElement;
+      const welcome = document.getElementById('fa1n-welcome');
+      const root = document.getElementById('root');
+      if (!welcome || !root) return;
+      // The static snapshot above leaves stray closing tags; make sure React's root can never adopt this layer.
+      if (welcome.parentElement !== document.body) document.body.appendChild(welcome);
+
+      const sheet = welcome.querySelector('.fw-sheet');
+      const shot = sheet.querySelector('canvas');
+      const ctx = shot.getContext('2d');
+      const startBtn = welcome.querySelector('.fw-start');
+      const dimW = welcome.querySelector('[data-dim-w]');
+      const dimH = welcome.querySelector('[data-dim-h]');
+      const guides = welcome.querySelector('.fw-guides');
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
+      const SVG = 'http://www.w3.org/2000/svg';
+
+      let started = false;
+      let copied = false;
+      let copyTimer = 0;
+
+      // The working name lives in CSS (--fa1n-name); everything else reads it from there.
+      // The working name and signature live in CSS (--fa1n-name, --fa1n-sign); everything else reads them from there.
+      const cssText = (v) => getComputedStyle(doc).getPropertyValue(v).trim().replace(/^["']|["']$/g, '');
+      const name = cssText('--fa1n-name');
+      welcome.querySelectorAll('[data-brand]').forEach((el) => { el.textContent = name; });
+      welcome.querySelectorAll('[data-sign]').forEach((el) => { el.textContent = cssText('--fa1n-sign'); });
+      if (name) {
+        document.title = `${name} · ${document.title}`;
+        const meta = document.querySelector('meta[name="description"]');
+        if (meta) meta.content = `${name}: ${meta.content.charAt(0).toLowerCase()}${meta.content.slice(1)}`;
+      }
+
+      // Every print wears its size: the editor's print gets a ticket read from the live canvas
+      const tagEditorPrint = () => {
+        const c = document.querySelector('#root>div>div:last-child canvas');
+        if (!c || !c.parentElement) return;
+        const v = `${c.width} × ${c.height} px`;
+        if (c.parentElement.getAttribute('data-size') !== v) c.parentElement.setAttribute('data-size', v);
+      };
+      new MutationObserver(tagEditorPrint).observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['width', 'height'] });
+
+      // Browsers without dvh (older Chrome/Samsung Internet/Firefox on Android, Safari < 15.4):
+      // track the real visible height so the pinned artwork and the sheet always fit the screen.
+      if (!(window.CSS && CSS.supports && CSS.supports('height', '1dvh'))) {
+        const setH = () => doc.style.setProperty('--app-h', `${window.innerHeight}px`);
+        setH();
+        window.addEventListener('resize', setH);
+        window.addEventListener('orientationchange', setH);
+      }
+
+      root.inert = true;
+
+      const appCanvas = () => document.querySelector('#root>div>div:last-child canvas') || document.querySelector('#root canvas');
+
+      function setSize(w, h) {
+        welcome.style.setProperty('--fw-aspect', `${w} / ${h}`);
+        welcome.style.setProperty('--fw-ratio', String(w / h));
+        dimW.textContent = `${w} px`;
+        welcome.querySelectorAll('[data-dim-h]').forEach((el) => { el.textContent = `${h} px`; });
+        welcome.querySelectorAll('[data-ticket]').forEach((el) => { el.textContent = `${w} × ${h} px`; });
+      }
+
+      // Until the generator has drawn, the print shows the sample photo it starts from.
+      const sample = new Image();
+      sample.onload = () => {
+        if (copied) return;
+        const s = Math.max(shot.width / sample.naturalWidth, shot.height / sample.naturalHeight);
+        const w = sample.naturalWidth * s;
+        const h = sample.naturalHeight * s;
+        ctx.drawImage(sample, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
+      };
+      sample.src = './image-assets-ys/image-01.webp';
+
+      function copy() {
+        const c = appCanvas();
+        if (!c || !c.width || !c.height) return false;
+        if (shot.width !== c.width || shot.height !== c.height) {
+          shot.width = c.width;
+          shot.height = c.height;
+          setSize(c.width, c.height);
+          requestAnimationFrame(layoutMarks);
+        }
+        ctx.drawImage(c, 0, 0);
+        copied = true;
+        return true;
+      }
+
+      window.addEventListener('load', () => {
+        setTimeout(() => {
+          if (started) return;
+          copy();
+          copyTimer = setInterval(copy, 500);
+        }, 300);
+      });
+
+      // Ruler numbers and the circle template, measured from the live layout
+      function layoutMarks() {
+        if (welcome.hidden) return;
+        const W = welcome.clientWidth;
+        const H = welcome.clientHeight;
+        const top = welcome.querySelector('.fw-ruler--top');
+        const left = welcome.querySelector('.fw-ruler--left');
+        top.textContent = '';
+        left.textContent = '';
+        for (let x = 120, n = 1; x < W - 20; x += 120, n += 1) {
+          const s = document.createElement('span');
+          s.textContent = n;
+          s.style.left = `${x}px`;
+          top.appendChild(s);
+        }
+        for (let y = 120, n = 1; y < H - 20; y += 120, n += 1) {
+          const s = document.createElement('span');
+          s.textContent = n;
+          s.style.top = `${y}px`;
+          left.appendChild(s);
+        }
+
+        guides.textContent = '';
+        guides.setAttribute('viewBox', `0 0 ${W} ${H}`);
+        const r = sheet.getBoundingClientRect();
+        const box = welcome.getBoundingClientRect();
+        const cx = r.left - box.left + r.width / 2;
+        const cy = r.top - box.top + r.height / 2;
+        const orbit = welcome.querySelector('.fw-orbit');
+        if (orbit) {
+          const d = Math.max(r.width, r.height) * 1.42;
+          orbit.style.left = `${cx}px`;
+          orbit.style.top = `${cy}px`;
+          orbit.style.width = `${d}px`;
+          orbit.style.height = `${d}px`;
+        }
+        const g = Math.min(180, H * 0.22);
+        const diag = document.createElementNS(SVG, 'path');
+        diag.setAttribute('d', `M0 ${H}L${g} ${H - g}M${g * 0.55} ${H}A${g * 0.55} ${g * 0.55} 0 0 0 ${g * 0.389} ${H - g * 0.389}`);
+        diag.setAttribute('fill', 'none');
+        diag.setAttribute('stroke', 'currentColor');
+        diag.setAttribute('stroke-opacity', '0.4');
+        guides.appendChild(diag);
+      }
+
+      let raf = 0;
+      window.addEventListener('resize', () => {
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(layoutMarks);
+      });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(layoutMarks);
+      layoutMarks();
+
+      // Let's start: the print travels to its place in the editor while the copy clears
+      function start(fromKeyboard) {
+        if (started) return;
+        started = true;
+        clearInterval(copyTimer);
+        copy();
+        welcome.getAnimations({ subtree: true })
+          .filter((a) => a.effect && a.effect.getComputedTiming().endTime !== Infinity)
+          .forEach((a) => a.finish());
+        root.inert = false;
+
+        const target = appCanvas();
+        const finish = () => {
+          doc.classList.add('fa1n-landed');
+          doc.classList.remove('fa1n-welcome-on');
+          welcome.hidden = true;
+          if (fromKeyboard) {
+            const first = document.querySelector('#root>div>div:first-child button');
+            if (first) first.focus({ preventScroll: true });
+          }
+          setTimeout(() => doc.classList.remove('fa1n-handoff'), 900);
+        };
+
+        const rect = target ? target.getBoundingClientRect() : null;
+        if (!rect || !rect.width || reduce.matches) {
+          doc.classList.add('fa1n-handoff', 'fa1n-landed');
+          welcome.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: 'ease-out', fill: 'forwards' })
+            .finished.then(finish);
+          return;
+        }
+
+        const from = sheet.getBoundingClientRect();
+        const dx = rect.left - from.left;
+        const dy = rect.top - from.top;
+        const sx = rect.width / from.width;
+        const sy = rect.height / from.height;
+
+        doc.classList.add('fa1n-handoff');
+        welcome.classList.add('is-leaving');
+        sheet.style.transformOrigin = '0 0';
+        sheet.animate(
+          [{ transform: 'translate(0, 0) scale(1, 1)' }, { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` }],
+          { duration: 560, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' }
+        ).finished.then(finish);
+      }
+
+      startBtn.addEventListener('click', (e) => start(e.detail === 0));
+      document.addEventListener('keydown', (e) => {
+        if (started || e.defaultPrevented) return;
+        const a = document.activeElement;
+        if ((e.key === 'Enter' || e.key === ' ') && (!a || a === document.body)) {
+          e.preventDefault();
+          start(true);
+        }
+      });
+    })();
+  </script>
+
+  <script>
+    // Phones: a slider answers the first touch. Tapping anywhere on the rail moves the value there,
+    // and the same finger keeps dragging; a mostly vertical swipe still scrolls the sheet.
+    (() => {
+      const setNative = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+      let active = null;
+
+      const valueAt = (input, clientX) => {
+        const r = input.getBoundingClientRect();
+        const thumb = 24;
+        const min = parseFloat(input.min || '0');
+        const max = parseFloat(input.max || '100');
+        const step = parseFloat(input.step || '1') || 1;
+        let k = (clientX - r.left - thumb / 2) / Math.max(1, r.width - thumb);
+        k = Math.min(1, Math.max(0, k));
+        const raw = min + k * (max - min);
+        const v = Math.round((raw - min) / step) * step + min;
+        const decimals = (String(step).split('.')[1] || '').length;
+        return Math.min(max, Math.max(min, v)).toFixed(decimals);
+      };
+
+      const apply = (input, clientX) => {
+        const v = valueAt(input, clientX);
+        if (input.value === v) return;
+        setNative.call(input, v);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      };
+
+      document.addEventListener('touchstart', (e) => {
+        const input = e.target.closest && e.target.closest('#root input[type="range"]');
+        if (!input || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        active = { input, x: t.clientX, y: t.clientY, dragging: false, decided: false };
+        input.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+      }, { passive: true, capture: true });
+
+      document.addEventListener('touchmove', (e) => {
+        if (!active || e.touches.length !== 1) return;
+        const t = e.touches[0];
+        const dx = t.clientX - active.x;
+        const dy = t.clientY - active.y;
+        if (!active.decided && Math.hypot(dx, dy) > 6) {
+          active.decided = true;
+          active.dragging = Math.abs(dx) >= Math.abs(dy);
+          if (!active.dragging) { active = null; return; }
+        }
+        if (active.dragging) {
+          e.preventDefault();
+          apply(active.input, t.clientX);
+        }
+      }, { passive: false, capture: true });
+
+      document.addEventListener('touchend', (e) => {
+        if (!active) return;
+        const t = e.changedTouches[0];
+        if (!active.decided || active.dragging) apply(active.input, t.clientX);
+        active.input.dispatchEvent(new Event('change', { bubbles: true }));
+        active = null;
+      }, { capture: true });
+
+      document.addEventListener('touchcancel', () => { active = null; }, { capture: true });
+    })();
+  </script>
+</body>
+
+</html>
