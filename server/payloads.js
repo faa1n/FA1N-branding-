@@ -34,6 +34,8 @@ export function profilePayload(repo, user, viewer) {
     user: repo.publicUser(user),
     stats: repo.stats(user.id, isSelf),
     pinned,
+    // Collections with nothing a visitor can see stay hidden from them.
+    collections: repo.collectionsOf(user.id, isSelf).filter((c) => isSelf || c.count > 0),
     viewer: {
       signedIn: Boolean(viewer),
       isSelf,
@@ -50,7 +52,11 @@ export function workPayload(repo, row, viewer, ip) {
     row.views_count += 1;
   }
   return {
-    work: { ...repo.workDto(row), liked: Boolean(viewer && repo.hasLike(viewer.id, row.id)) },
+    work: {
+      ...repo.workDto(row),
+      liked: Boolean(viewer && repo.hasLike(viewer.id, row.id)),
+      collection: row.collection_id && row.c_title ? { id: row.collection_id, title: row.c_title } : null,
+    },
     viewer: {
       signedIn: Boolean(viewer),
       isOwner,
@@ -58,7 +64,7 @@ export function workPayload(repo, row, viewer, ip) {
       following: Boolean(viewer && !isOwner && repo.isFollowing(viewer.id, row.user_id)),
       pinned: row.a_pinned === row.id,
     },
-    more: repo.listWorks({ userId: row.user_id, excludeId: row.id, limit: 8, viewerId: viewer?.id }).works,
+    more: repo.listWorks({ sort: 'profile', userId: row.user_id, excludeId: row.id, limit: 8, viewerId: viewer?.id }).works,
   };
 }
 
@@ -69,6 +75,7 @@ export function mePayload(repo, user) {
   return {
     ...repo.privateUser(user),
     emailConfirmed: isConfirmed(user),
+    unreadNotifications: repo.unreadCount(user.id),
     isAdmin: admin,
     ...(admin ? { openReports: repo.openReportCount() } : {}),
   };

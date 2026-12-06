@@ -1,5 +1,6 @@
 import {
   $,
+  $$,
   api,
   avatar,
   formatCount,
@@ -21,6 +22,7 @@ import {
   tile,
   toast,
 } from './core.js';
+import { openArrange } from './arrange.js';
 
 initPage();
 
@@ -28,6 +30,10 @@ const root = $('#profile');
 const username = decodeURIComponent(location.pathname.slice(2)).toLowerCase();
 
 const prettyUrl = (u) => String(u).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+
+// The collection open in the Index (from ?c= in the address), or null for every work.
+let current = new URLSearchParams(location.search).get('c') || null;
+let list = null;
 
 function featured(w) {
   return h`
@@ -58,8 +64,30 @@ function followButton(viewer) {
     : h`<button class="fx-btn fx-btn--primary" type="button" data-follow aria-pressed="false">${icon.plus()}Follow</button>`;
 }
 
+const shown = (data) => (data.collections || []).find((c) => c.id === current) || null;
+
+function indexCount(data) {
+  const c = shown(data);
+  return plural(c ? c.count : data.stats.works, 'work', 'works');
+}
+
+// "All works" and one chip per collection. Hidden while there are no collections.
+function collectionChips(data) {
+  const all = data.collections || [];
+  if (!all.length) return '';
+  const chip = (id, label, count) => h`
+    <button type="button" class="fx-collection" data-collection="${id || ''}" aria-pressed="${String((id || null) === current)}">
+      <span>${label}</span><small class="fx-measure">${formatCount(count)}</small></button>`;
+  return h`<div class="fx-collections" role="group" aria-label="Collections">
+    ${chip(null, 'All works', data.stats.works)}
+    ${all.map((c) => chip(c.id, c.title, c.count))}
+  </div>`;
+}
+
 function render(data) {
   const { user, stats, pinned, viewer } = data;
+  // A collection that is gone (or empty, for visitors) falls back to every work.
+  if (current && !shown(data)) current = null;
   document.title = `${user.displayName} (@${user.username}) · ${site.name}`;
 
   root.innerHTML = String(h`
@@ -78,6 +106,13 @@ function render(data) {
           ${user.website ? h`<li>${icon.globe()}<a href="${safeUrl(user.website)}" target="_blank" rel="noopener nofollow ugc">${prettyUrl(user.website)}</a></li>` : ''}
           <li>${icon.calendar()}<span>Joined ${formatDate(user.createdAt, 'month')}</span></li>
         </ul>
+        ${user.links?.length
+          ? h`<ul class="fx-social" aria-label="${user.displayName} elsewhere">
+              ${user.links.map(
+                (l) => h`<li><a href="${safeUrl(l.url)}" target="_blank" rel="me noopener nofollow ugc" title="@${l.handle} on ${l.label}">${l.label}${icon.arrowUpRight()}</a></li>`,
+              )}
+            </ul>`
+          : ''}
       </div>
       <div class="fx-profile-actions">
         ${viewer.isSelf
@@ -95,7 +130,12 @@ function render(data) {
     </section>
     ${pinned ? featured(pinned) : ''}
     <section aria-labelledby="index-title">
-      <h2 class="fx-section-label" id="index-title"><span>Index</span><small>${plural(stats.works, 'work', 'works')}</small></h2>
+      <div class="fx-section-label fx-index-head">
+        <h2 id="index-title">Index</h2>
+        <span class="fx-index-head__end"><small data-index-count>${indexCount(data)}</small>
+          ${viewer.isSelf && stats.works > 0 ? h`<button class="fx-btn fx-btn--sm" type="button" data-arrange>${icon.layers()}Arrange</button>` : ''}</span>
+      </div>
+      ${collectionChips(data)}
       <div class="fx-grid" id="grid">${skeletonTiles(Math.min(Math.max(stats.works, 1), 8))}</div>
       <div class="fx-more"><button class="fx-btn" type="button" id="more" hidden>Load more</button></div>
     </section>`);
@@ -108,12 +148,24 @@ function wire(data) {
   const { user, viewer } = data;
   const grid = $('#grid');
 
-  pager({
+  list = pager({
     grid,
     more: $('#more'),
-    load: (cursor) => api('GET', `/users/${user.username}/works${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`),
+    load: (cursor) => {
+      const q = new URLSearchParams();
+      if (current) q.set('collection', current);
+      if (cursor) q.set('cursor', cursor);
+      const qs = q.toString();
+      return api('GET', `/users/${user.username}/works${qs ? `?${qs}` : ''}`);
+    },
     render: (w, i) => tile(w, i, { showBadge: viewer.isSelf }),
     empty: () => {
+      if (current) {
+        grid.innerHTML = String(h`<div class="fx-empty" style="grid-column:1/-1"><div class="fx-empty__mark" aria-hidden="true"></div>
+          <h3>Nothing in this collection yet.</h3>
+          <p>${viewer.isSelf ? 'Press Arrange and choose this collection next to the works that belong in it.' : 'Its works are not public yet.'}</p></div>`);
+        return;
+      }
       grid.innerHTML = String(
         viewer.isSelf
           ? h`<div class="fx-empty" style="grid-column:1/-1"><div class="fx-empty__mark" aria-hidden="true"></div>
@@ -127,6 +179,35 @@ function wire(data) {
   });
 
   $('[data-share]', root)?.addEventListener('click', () => share({ url: `/@${user.username}`, title: `${user.displayName} on ${site.name}` }));
+
+  // Collections filter the Index in place; the address keeps the choice so it can be shared.
+  $('.fx-collections', root)?.addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-collection]');
+    if (!chip) return;
+    const next = chip.dataset.collection || null;
+    if (next === current) return;
+    current = next;
+    $$('[data-collection]', root).forEach((c) => c.setAttribute('aria-pressed', String((c.dataset.collection || null) === current)));
+    $('[data-index-count]', root).textContent = indexCount(data);
+    const url = new URL(location.href);
+    if (current) url.searchParams.set('c', current);
+    else url.searchParams.delete('c');
+    history.replaceState(null, '', url.pathname + url.search);
+    grid.innerHTML = String(skeletonTiles(4));
+    list.reset();
+  });
+
+  $('[data-arrange]', root)?.addEventListener('click', () =>
+    openArrange({
+      onSaved: async () => {
+        try {
+          render(await api('GET', `/users/${encodeURIComponent(user.username)}`));
+        } catch (err) {
+          toast(err.message);
+        }
+      },
+    }),
+  );
 
   bindFollow(data);
 }

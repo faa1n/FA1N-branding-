@@ -80,6 +80,11 @@ export const icon = {
   image: () => svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
   upload: () => svg('<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>'),
   mail: () => svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>'),
+  bell: () => svg('<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
+  grip: () => svg('<circle cx="9" cy="6" r="1.2"/><circle cx="15" cy="6" r="1.2"/><circle cx="9" cy="12" r="1.2"/><circle cx="15" cy="12" r="1.2"/><circle cx="9" cy="18" r="1.2"/><circle cx="15" cy="18" r="1.2"/>', 'fill="currentColor"'),
+  up: () => svg('<path d="M6 15l6-6 6 6"/>'),
+  down: () => svg('<path d="M6 9l6 6 6-6"/>'),
+  layers: () => svg('<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>'),
 };
 
 // ───────────── Server ─────────────
@@ -150,18 +155,25 @@ export function onMe(fn) {
   return () => listeners.delete(fn);
 }
 
+let refreshedAt = Date.now();
 export async function refreshMe() {
+  refreshedAt = Date.now();
   const { user } = await api('GET', '/auth/me');
   setMe(user);
   return user;
 }
+
+// Coming back to a tab after a while picks up new notifications (and anything else that changed).
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && me && Date.now() - refreshedAt > 60 * 1000) refreshMe().catch(() => {});
+});
 
 export async function signOut() {
   await api('POST', '/auth/signout').catch(() => {});
   setMe(null);
 }
 
-const AUTH_PAGES = ['/signin', '/signup', '/forgot-password', '/reset-password', '/confirm-email'];
+const AUTH_PAGES = ['/signin', '/signup', '/forgot-password', '/reset-password', '/confirm-email', '/unsubscribe'];
 
 export function signInUrl(next) {
   if (next === undefined) {
@@ -838,6 +850,9 @@ export function accountMenu(anchor, { onSignOut } = {}) {
     <a role="menuitem" href="/@${user.username}">${icon.user()}Your profile</a>
     <a role="menuitem" href="/">${icon.studio()}Studio</a>
     <a role="menuitem" href="/explore">${icon.compass()}Explore</a>
+    <a role="menuitem" href="/notifications">${icon.bell()}Notifications${user.unreadNotifications
+      ? h`<span class="fx-menu__count fx-measure" aria-label="${formatCount(user.unreadNotifications)} new">${formatCount(user.unreadNotifications)}</span>`
+      : ''}</a>
     ${user.isAdmin
       ? h`<a role="menuitem" href="/admin">${icon.flag()}Moderation${user.openReports
           ? h`<span class="fx-menu__count fx-measure" aria-label="${plural(user.openReports, 'report', 'reports')} waiting">${user.openReports}</span>`
@@ -898,10 +913,15 @@ export function accountChip(options = {}) {
   btn.className = 'fx-chip';
   btn.setAttribute('aria-haspopup', 'menu');
   btn.setAttribute('aria-expanded', 'false');
-  // Admins see a dot while reported works wait in Moderation.
+  // A dot while something waits: new notifications (where no bell shows them, as in the Studio),
+  // or (for admins) reported works in Moderation.
   const waiting = user.isAdmin ? Number(user.openReports) || 0 : 0;
-  btn.setAttribute('aria-label', `Account: ${user.displayName}${waiting ? `, ${plural(waiting, 'reported work', 'reported works')} to review` : ''}`);
-  btn.innerHTML = String(h`${avatar(user, 'sm')}${waiting ? h`<i class="fx-chip__dot" aria-hidden="true"></i>` : ''}<span>${user.displayName}</span>${icon.chevron()}`);
+  const unread = options.bell ? 0 : Number(user.unreadNotifications) || 0;
+  const notes = [unread ? `${formatCount(unread)} new notification${unread === 1 ? '' : 's'}` : '', waiting ? `${plural(waiting, 'reported work', 'reported works')} to review` : '']
+    .filter(Boolean)
+    .join(', ');
+  btn.setAttribute('aria-label', `Account: ${user.displayName}${notes ? `, ${notes}` : ''}`);
+  btn.innerHTML = String(h`${avatar(user, 'sm')}${waiting || unread ? h`<i class="fx-chip__dot" aria-hidden="true"></i>` : ''}<span>${user.displayName}</span>${icon.chevron()}`);
   btn.addEventListener('click', () => accountMenu(btn, options));
   return btn;
 }
@@ -922,8 +942,16 @@ export function renderTopbar() {
     slot.innerHTML = '';
     const user = getMe();
     if (user) {
-      slot.insertAdjacentHTML('beforeend', String(h`<a class="fx-btn fx-btn--sm fx-btn--hide-sm" href="/">${icon.plus()}New work</a>`));
-      slot.appendChild(accountChip());
+      const unread = Number(user.unreadNotifications) || 0;
+      slot.insertAdjacentHTML(
+        'beforeend',
+        String(h`<a class="fx-bell${unread ? ' has-new' : ''}" href="/notifications" ${active === 'notifications' ? raw('aria-current="page"') : ''}
+            aria-label="${unread ? `Notifications, ${formatCount(unread)} new` : 'Notifications'}">${icon.bell()}${unread
+            ? h`<span class="fx-bell__count fx-measure" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`
+            : ''}</a>
+          <a class="fx-btn fx-btn--sm fx-btn--hide-sm" href="/">${icon.plus()}New work</a>`),
+      );
+      slot.appendChild(accountChip({ bell: true }));
     } else {
       slot.insertAdjacentHTML(
         'beforeend',

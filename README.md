@@ -2,7 +2,7 @@
 
 Turn a photo into a measured geometric poster in the Studio, then publish it to your own public portfolio.
 
-The Studio is the original poster editor, kept exactly as it was. Around it sits a small platform: accounts, a profile for every person, a page for every published work, Explore, and moderation.
+The Studio is the original poster editor, kept exactly as it was. Around it sits a small platform: accounts, a profile for every person, a page for every published work, Explore, notifications, and moderation.
 
 > Arabic step-by-step guide for buying a domain and putting the site online: [DEPLOY.ar.md](DEPLOY.ar.md)
 
@@ -11,11 +11,13 @@ The Studio is the original poster editor, kept exactly as it was. Around it sits
 | Address | What it is |
 | --- | --- |
 | `/` | **Studio**: the editor. Download PNG works as before. **Publish** sends the finished poster to your profile (signing up takes a few seconds, inside the same sheet). |
-| `/@username` | **Profile**: portrait, name, bio, location, website, a featured work, counts, every work in a grid, Follow. |
-| `/p/<id>` | **Work**: the poster in its frame, title and caption, Appreciate, Share, download of the full-size PNG. Authors edit, feature or delete; others can report. |
+| `/@username` | **Profile**: portrait, name, bio, location, website, links to other networks, a featured work, counts, every work in a grid, Follow. The owner can **Arrange**: put works in any order and group them into collections, which visitors open one at a time (`/@username?c=<collection>`). |
+| `/p/<id>` | **Work**: the poster in its frame, title and caption, its collection, Appreciate, Share, download of the full-size PNG. Authors edit, feature or delete; others can report. |
 | `/explore` | **Explore**: Latest, Most appreciated, and Following. |
 | `/signup`, `/signin`, `/forgot-password` | Accounts. Password reset is by e-mail. New accounts confirm their e-mail by link (`/confirm-email`). |
-| `/settings` | Profile (portrait with crop, name, username, bio, location, website), e-mail, password, delete account. |
+| `/notifications` | Who followed you and who appreciated which work, grouped ("Layla and 3 others appreciated …"), newest first. The bell in the top bar shows how many are new. |
+| `/settings` | Profile (portrait with crop, name, username, bio, location, website, links to Instagram, Behance, Dribbble, X, LinkedIn, TikTok, YouTube), e-mail, the weekly e-mail, password, delete account. |
+| `/unsubscribe` | Where "Unsubscribe" in the weekly e-mail lands. It asks before it changes anything, because mail scanners open links on their own. |
 | `/admin` | **Moderation**, for admins only: the site's numbers (accounts, works, views, appreciations, most viewed), then reported works with the reasons; keep, remove, or suspend the author. |
 | `/terms`, `/privacy` | Starting texts for the rules and the privacy notice. Read them before launch. |
 
@@ -53,7 +55,7 @@ Copy `.env.example` to `.env` and fill in what you need. Locally, nothing is req
 | `DATA_DIR` | Where the database and images live (default `data`). Must be on persistent storage online. |
 | `TRUST_PROXY` | Number of proxies in front of the app. `1` for Caddy, Railway or Render. |
 | `WORKS_PER_DAY` | How many works one account can publish per day (default 60). |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Any SMTP provider, for confirmation and password-reset e-mails. Port 465 uses TLS automatically. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Any SMTP provider, for confirmation, password-reset and weekly-summary e-mails. Port 465 uses TLS automatically. |
 | `VERIFY_EMAIL` | New accounts confirm their e-mail. Defaults to on when SMTP is set (and while developing), off otherwise. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile, a bot check on sign-up that is usually invisible. Off while empty. |
 | `CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics token: cookie-free visitor counts. |
@@ -98,6 +100,12 @@ Admins see **Moderation** in the account menu, with a dot on their portrait whil
 - **E-mail confirmation.** After signing up, people get a link by e-mail. Until they open it, their works are on their own profile but not in Explore, the sitemap or search engines; they cannot appreciate or follow; and they can publish only 6 works a day. A bar on every page, the Publish sheet and Settings say so, with a button to send the link again. Changing the e-mail asks for confirmation again.
 - **Turnstile on sign-up.** With the two keys set, the sign-up forms (the page and the Publish sheet) run Cloudflare's check. Most people never see it; when Cloudflare is unsure it asks for one click.
 - Sign-in, sign-up, password resets, confirmation links, uploads and reports are rate limited.
+
+## Notifications and the weekly e-mail
+
+Following someone or appreciating their work puts a notification in their list, once per person and work; taking it back before it was seen removes it. Opening `/notifications` marks everything as read. Nobody is notified about their own actions, and notifications from suspended accounts are hidden.
+
+With SMTP set, the server also sends a **weekly summary**: once an hour it looks for people with unread notifications that are at least a day old (so people who visit anyway are not mailed), and sends each of them at most one short e-mail a week. Every summary has an unsubscribe link (and the `List-Unsubscribe` header); the same switch is in Settings. Without SMTP nothing is sent.
 
 ## Visitor counts
 

@@ -15,6 +15,7 @@ import {
 } from './auth.js';
 import { mailEnabled, sendEmailConfirmation, sendPasswordReset } from './mail.js';
 import { removeImage, sameShape, sniffImage, storeImage } from './images.js';
+import { cleanLinks, parseLinks } from './links.js';
 import { authorOf, findActiveUser, findVisibleWork, mePayload, profilePayload, workPayload } from './payloads.js';
 import { hit, rateLimit, sameOriginGuard } from './security.js';
 import { analyticsName, turnstileEnabled, verifyHuman } from './thirdparty.js';
@@ -239,9 +240,91 @@ export function createApi({ repo }) {
     const website = cleanWebsite(body.website ?? me.website);
     if (website === null) fields.website = 'Enter a full web address, like https://example.com';
 
+    // Social links: only the networks sent are changed; an empty value removes one.
+    let links = parseLinks(me.links);
+    if (body.links && typeof body.links === 'object') {
+      const cleaned = cleanLinks(body.links);
+      Object.assign(fields, cleaned.errors);
+      for (const key of Object.keys(body.links)) delete links[key];
+      links = { ...links, ...cleaned.links };
+    }
+
     if (Object.keys(fields).length) fail(400, 'invalid', 'Check the highlighted fields.', fields);
-    const user = repo.updateProfile(me.id, { displayName, username, bio, website, location });
+    const user = repo.updateProfile(me.id, { displayName, username, bio, website, location, links });
     res.json({ user: meDto(user) });
+  });
+
+  api.patch('/me/preferences', signedIn, (req, res) => {
+    const body = req.body || {};
+    let user = req.user;
+    if (typeof body.notifyEmail === 'boolean') user = repo.setNotifyEmail(user.id, body.notifyEmail);
+    res.json({ user: meDto(user) });
+  });
+
+  // ───────────── Notifications ─────────────
+
+  api.get('/me/notifications', signedIn, (req, res) => {
+    const list = repo.listNotifications(req.user.id, { cursor: req.query.cursor, limit: req.query.limit });
+    res.json({ ...list, unread: repo.unreadCount(req.user.id) });
+  });
+
+  api.post('/me/notifications/read', signedIn, (req, res) => {
+    repo.markNotificationsRead(req.user.id);
+    res.json({ ok: true, unread: 0 });
+  });
+
+  // The unsubscribe link in the weekly e-mail. It needs no sign-in: the token in the link is enough.
+  api.post('/unsubscribe', rateLimit('unsubscribe', 30, HOUR), (req, res) => {
+    const token = String(req.body?.token || '');
+    const user = token.length > 20 && token.length < 100 ? repo.userByEmailToken(token) : null;
+    if (!user) fail(400, 'bad_token', 'This link is not valid anymore. Turn e-mails off in Settings instead.');
+    repo.setNotifyEmail(user.id, false);
+    res.json({ ok: true });
+  });
+
+  // ───────────── Arranging a profile ─────────────
+
+  api.get('/me/collections', signedIn, (req, res) => {
+    res.json({ collections: repo.collectionsOf(req.user.id, true) });
+  });
+
+  api.get('/me/arrangement', signedIn, (req, res) => {
+    res.json(repo.arrangement(req.user.id));
+  });
+
+  api.put('/me/arrangement', signedIn, rateLimit('arrange', 60, HOUR, (req) => req.user.id), (req, res) => {
+    const me = req.user;
+    const body = req.body || {};
+    if (!Array.isArray(body.collections) || !Array.isArray(body.works)) fail(400, 'invalid', 'The arrangement did not arrive in full.');
+    if (body.collections.length > 30) fail(400, 'invalid', 'Thirty collections at most.');
+
+    const keys = new Set();
+    const collections = body.collections.map((c, i) => {
+      const key = String(c?.key || '').slice(0, 40);
+      const title = cleanLine(c?.title, 48);
+      if (!key || keys.has(key)) fail(400, 'invalid', 'The arrangement did not arrive in full.');
+      if (!title) fail(400, 'invalid', `Collection ${i + 1} needs a name.`, { [`collection-${i}`]: 'Give it a name.' });
+      keys.add(key);
+      return { key, title };
+    });
+
+    const current = repo.arrangement(me.id).works;
+    const mine = new Set(current.map((w) => w.id));
+    const seen = new Set();
+    const works = body.works.map((w) => {
+      const id = String(w?.id || '');
+      if (!mine.has(id) || seen.has(id)) fail(400, 'invalid', 'You can only arrange your own works.');
+      seen.add(id);
+      const collection = w.collection ? String(w.collection) : null;
+      if (collection && !keys.has(collection)) fail(400, 'invalid', 'A work points to a collection that is not in the list.');
+      return { id, collection };
+    });
+    if (works.length !== mine.size) {
+      fail(409, 'changed', 'Your works changed while you arranged them (a new one was published, or one was deleted). Open Arrange again.');
+    }
+
+    repo.saveArrangement(me.id, { collections, works });
+    res.json(repo.arrangement(me.id));
   });
 
   api.post('/me/avatar', signedIn, rateLimit('avatar', 30, HOUR, (req) => req.user.id), avatarUpload, (req, res) => {
@@ -326,8 +409,17 @@ export function createApi({ repo }) {
   api.get('/users/:username/works', (req, res) => {
     const user = activeUserByName(req.params.username);
     const isSelf = Boolean(req.user && req.user.id === user.id);
+    const collectionId = typeof req.query.collection === 'string' && req.query.collection ? req.query.collection : null;
     res.json(
-      repo.listWorks({ userId: user.id, includeUnlisted: isSelf, viewerId: req.user?.id, cursor: req.query.cursor, limit: req.query.limit }),
+      repo.listWorks({
+        sort: 'profile',
+        userId: user.id,
+        collectionId,
+        includeUnlisted: isSelf,
+        viewerId: req.user?.id,
+        cursor: req.query.cursor,
+        limit: req.query.limit,
+      }),
     );
   });
 
@@ -337,7 +429,10 @@ export function createApi({ repo }) {
     if (user.id === me.id) fail(400, 'self', 'You cannot follow yourself.');
     if (on) requireConfirmed(me, 'Confirm your e-mail to follow people: the link is in your inbox. You can send it again from Settings.');
     if (!hit(`follow:${me.id}`, 120, HOUR).ok) fail(429, 'rate_limited', 'Slow down a little.');
+    const was = repo.isFollowing(me.id, user.id);
     repo.setFollow(me.id, user.id, on);
+    if (on && !was) repo.notify(user.id, me.id, 'follow');
+    if (!on) repo.unnotify(user.id, me.id, 'follow');
     res.json({ following: on, stats: repo.stats(user.id, false) });
   }
   api.post('/users/:username/follow', (req, res) => follow(req, res, true));
@@ -387,6 +482,12 @@ export function createApi({ repo }) {
     }
 
     const body = req.body || {};
+    let collectionId = null;
+    if (body.collection) {
+      const c = repo.collectionById(String(body.collection));
+      if (!c || c.user_id !== me.id) fail(400, 'invalid', 'That collection is not yours.');
+      collectionId = c.id;
+    }
     const id = newId(10);
     const folder = `works/${id}`;
     const stored = [];
@@ -411,6 +512,7 @@ export function createApi({ repo }) {
         displayKey,
         thumbKey,
         originalBytes: original.size,
+        collectionId,
       });
       if (body.pin === 'true' || body.pin === '1') repo.setPinned(me.id, id);
       res.status(201).json({ work: repo.workDto(work, author(me)) });
@@ -451,7 +553,10 @@ export function createApi({ repo }) {
     if (row.user_id === me.id) fail(400, 'self', 'You cannot appreciate your own work.');
     if (on) requireConfirmed(me, 'Confirm your e-mail to appreciate works: the link is in your inbox. You can send it again from Settings.');
     if (!hit(`like:${me.id}`, 240, HOUR).ok) fail(429, 'rate_limited', 'Slow down a little.');
+    const was = repo.hasLike(me.id, row.id);
     const likes = repo.setLike(me.id, row.id, on);
+    if (on && !was) repo.notify(row.user_id, me.id, 'like', row.id);
+    if (!on) repo.unnotify(row.user_id, me.id, 'like', row.id);
     res.json({ liked: on, likes });
   }
   api.post('/works/:id/like', (req, res) => like(req, res, true));

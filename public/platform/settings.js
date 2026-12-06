@@ -29,6 +29,19 @@ initPage();
 const root = $('#settings');
 const BIO_MAX = 280;
 
+// The networks a profile can link to, in the order the profile shows them. The server checks and stores
+// only the handle; people may also paste a whole address.
+const NETWORKS = [
+  ['instagram', 'Instagram', 'instagram.com/'],
+  ['behance', 'Behance', 'behance.net/'],
+  ['dribbble', 'Dribbble', 'dribbble.com/'],
+  ['x', 'X', 'x.com/'],
+  ['linkedin', 'LinkedIn', 'linkedin.com/in/'],
+  ['tiktok', 'TikTok', 'tiktok.com/@'],
+  ['youtube', 'YouTube', 'youtube.com/@'],
+];
+const handleOf = (user, key) => (user.links || []).find((l) => l.network === key)?.handle || '';
+
 function render(user) {
   document.title = `Settings · ${site.name}`;
   root.innerHTML = String(h`
@@ -37,6 +50,7 @@ function render(user) {
         <p class="fx-eyebrow">Settings</p>
         <a href="#profile" aria-current="true">${icon.user()}Profile</a>
         <a href="#email">${icon.globe()}E-mail</a>
+        <a href="#notifications">${icon.bell()}Notifications</a>
         <a href="#password">${icon.settings()}Password</a>
         <a href="#delete">${icon.trash()}Delete account</a>
       </nav>
@@ -80,6 +94,17 @@ function render(user) {
                 <input class="fx-input" name="website" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="200" placeholder="yoursite.com" value="${user.website || ''}">
                 <p class="fx-error" data-error="website"></p></label>
             </div>
+            <fieldset class="fx-links-edit">
+              <legend class="fx-label">Elsewhere</legend>
+              <p class="fx-hint">Optional. Type your handle, or paste the address of your page.</p>
+              <div class="fx-links-edit__grid">
+                ${NETWORKS.map(
+                  ([key, label, prefix]) => h`<label class="fx-field"><span class="fx-label">${label}</span>
+                    <span class="fx-prefix"><span>${prefix}</span><input class="fx-input" name="link-${key}" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="200" value="${handleOf(user, key)}"></span>
+                    <p class="fx-error" data-error="link-${key}"></p></label>`,
+                )}
+              </div>
+            </fieldset>
             <p class="fx-error" data-error="form"></p>
             <div class="fx-formbar">
               <span class="fx-hint" data-public>Public at <a class="fx-link" href="/@${user.username}">${host}/@${user.username}</a></span>
@@ -104,6 +129,13 @@ function render(user) {
             <p class="fx-error" data-error="form"></p>
             <div class="fx-formbar"><button class="fx-btn" type="submit">Change e-mail</button></div>
           </form>
+        </section>
+
+        <section class="fx-panel" id="notifications" aria-labelledby="notifications-title">
+          <h2 id="notifications-title">Notifications</h2>
+          <p>New followers and appreciations always collect under the bell at the top of every page.</p>
+          <label class="fx-check"><input type="checkbox" name="notifyEmail" data-digest ${user.notifyEmail ? 'checked' : ''}>
+            <span><strong>Weekly summary by e-mail</strong>A short note of who followed you and what people appreciated. At most once a week, and only when something new happened that you have not seen on the site.</span></label>
         </section>
 
         <section class="fx-panel" id="password" aria-labelledby="password-title">
@@ -135,6 +167,7 @@ function render(user) {
 
   wireProfile(user);
   wireEmail();
+  wireNotifications();
   wirePassword();
   $('[data-delete]', root).addEventListener('click', () => deleteAccount(getMe()));
   wireNav();
@@ -169,9 +202,11 @@ function wireProfile(user) {
         bio: form.bio.value,
         location: form.location.value,
         website: form.website.value,
+        links: Object.fromEntries(NETWORKS.map(([key]) => [key, form[`link-${key}`].value])),
       });
       setMe(next);
       form.website.value = next.website || '';
+      for (const [key] of NETWORKS) form[`link-${key}`].value = handleOf(next, key);
       form.displayName.value = next.displayName;
       $('[data-public]', form).innerHTML = String(h`Public at <a class="fx-link" href="/@${next.username}">${host}/@${next.username}</a>`);
       toast('Profile saved.');
@@ -210,6 +245,26 @@ function wireProfile(user) {
     remove.hidden = !me.avatarUrl;
   });
   void user;
+}
+
+// ───────────── Notifications ─────────────
+
+function wireNotifications() {
+  const box = $('[data-digest]', root);
+  box.addEventListener('change', async () => {
+    const on = box.checked;
+    box.disabled = true;
+    try {
+      const { user: next } = await api('PATCH', '/me/preferences', { notifyEmail: on });
+      setMe(next);
+      toast(on ? 'The weekly summary is on.' : 'No more weekly e-mails.');
+    } catch (err) {
+      box.checked = !on;
+      toast(err.message);
+    } finally {
+      box.disabled = false;
+    }
+  });
 }
 
 // Square crop: drag to place, slider / wheel / pinch to zoom, arrow keys for fine moves.

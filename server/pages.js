@@ -215,6 +215,24 @@ export function createPages({ repo }) {
   });
   pages.get(['/login', '/register'], (req, res) => res.redirect(301, req.path === '/login' ? '/signin' : '/signup'));
 
+  pages.get('/notifications', (req, res) => {
+    if (!req.user) return res.redirect(302, '/signin?next=/notifications');
+    renderPage(req, res, 'notifications.html', { title: `Notifications · ${name}`, noindex: true });
+  });
+
+  // The unsubscribe link from the weekly e-mail. Opening it changes nothing: the page asks first, because
+  // mail scanners open links on their own.
+  pages.get('/unsubscribe', (req, res) => {
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    const user = token.length > 20 && token.length < 100 ? repo.userByEmailToken(token) : null;
+    renderPage(req, res, 'auth.html', {
+      title: `E-mail settings · ${name}`,
+      noindex: true,
+      analytics: false,
+      page: { unsubscribe: { valid: Boolean(user), on: Boolean(user?.notify_email), email: user ? user.email.replace(/^(.).*(@.*)$/, '$1…$2') : null } },
+    });
+  });
+
   pages.get('/settings', (req, res) => {
     if (!req.user) return res.redirect(302, '/signin?next=/settings');
     renderPage(req, res, 'settings.html', { title: `Settings · ${name}`, noindex: true });
@@ -236,7 +254,7 @@ export function createPages({ repo }) {
 
   pages.get('/robots.txt', (req, res) => {
     res.type('text/plain').send(
-      ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /settings', 'Disallow: /admin', 'Disallow: /reset-password', 'Disallow: /confirm-email', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
+      ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /settings', 'Disallow: /admin', 'Disallow: /reset-password', 'Disallow: /confirm-email', 'Disallow: /unsubscribe', 'Disallow: /notifications', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
     );
   });
 

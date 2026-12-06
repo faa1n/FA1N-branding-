@@ -70,6 +70,9 @@ function render() {
           </div>
           ${work.caption ? h`<p class="fx-caption">${work.caption}</p>` : ''}
           <dl class="fx-facts">
+            ${work.collection
+              ? h`<div><dt>Collection</dt><dd><a class="fx-facts__link" href="/@${a.username}?c=${encodeURIComponent(work.collection.id)}">${work.collection.title}</a></dd></div>`
+              : ''}
             <div><dt>Size</dt><dd>${sizeLabel(work.width, work.height)}</dd></div>
             <div><dt>Published</dt><dd>${formatDate(work.createdAt)}</dd></div>
             <div><dt>Views</dt><dd>${formatCount(work.views)}</dd></div>

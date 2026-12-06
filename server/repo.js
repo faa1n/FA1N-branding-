@@ -1,7 +1,10 @@
 // Every SQL query of the app lives here, so routes stay readable and the data rules stay in one place.
 import { transaction } from './db.js';
 import { mediaUrl } from './images.js';
-import { decodeCursor, encodeCursor, newId, now } from './util.js';
+import { linkList } from './links.js';
+import { decodeCursor, encodeCursor, newId, newToken, now } from './util.js';
+
+const DAY = 24 * 3600 * 1000;
 
 export function createRepo(db) {
   const q = (sql) => db.prepare(sql);
@@ -12,8 +15,12 @@ export function createRepo(db) {
     userByUsername: q('SELECT * FROM users WHERE username = ?'),
     insertUser: q(`INSERT INTO users (id, email, username, display_name, password_hash, role, created_at, updated_at)
                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`),
-    updateProfile: q(`UPDATE users SET display_name = ?, username = ?, bio = ?, website = ?, location = ?, updated_at = ?
+    updateProfile: q(`UPDATE users SET display_name = ?, username = ?, bio = ?, website = ?, location = ?, links = ?, updated_at = ?
                       WHERE id = ?`),
+    setNotifyEmail: q('UPDATE users SET notify_email = ?, updated_at = ? WHERE id = ?'),
+    setEmailToken: q('UPDATE users SET email_token = ? WHERE id = ?'),
+    userByEmailToken: q('SELECT * FROM users WHERE email_token = ?'),
+    setDigestSent: q('UPDATE users SET digest_sent_at = ? WHERE id = ?'),
     setAvatar: q('UPDATE users SET avatar_key = ?, updated_at = ? WHERE id = ?'),
     // A new address starts unconfirmed.
     setEmail: q('UPDATE users SET email = ?, email_verified_at = NULL, updated_at = ? WHERE id = ?'),
@@ -47,9 +54,10 @@ export function createRepo(db) {
     recentConfirmations: q('SELECT COUNT(*) AS n FROM email_confirmations WHERE user_id = ? AND created_at > ?'),
 
     workById: q('SELECT * FROM works WHERE id = ?'),
+    // New works go first on the profile: their sort key is the time, larger than any arranged position.
     insertWork: q(`INSERT INTO works (id, user_id, title, caption, visibility, width, height, tone, original_key, display_key,
-                     thumb_key, original_bytes, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+                     thumb_key, original_bytes, collection_id, sort_key, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     updateWork: q('UPDATE works SET title = ?, caption = ?, visibility = ?, updated_at = ? WHERE id = ?'),
     deleteWork: q('DELETE FROM works WHERE id = ?'),
     worksToday: q('SELECT COUNT(*) AS n FROM works WHERE user_id = ? AND created_at > ?'),
@@ -71,6 +79,23 @@ export function createRepo(db) {
         (SELECT COALESCE(SUM(likes_count), 0) FROM works WHERE user_id = ?1 AND visibility = 'public') AS appreciations,
         (SELECT COUNT(*) FROM follows WHERE followee_id = ?1) AS followers,
         (SELECT COUNT(*) FROM follows WHERE follower_id = ?1) AS following`),
+
+    insertNotification: q(`INSERT OR IGNORE INTO notifications (id, user_id, actor_id, type, work_id, created_at)
+                           VALUES (?, ?, ?, ?, ?, ?)`),
+    // Taking back a like or a follow also takes back the notification, if it was not seen yet.
+    dropUnreadNotification: q(`DELETE FROM notifications WHERE user_id = ? AND actor_id = ? AND type = ?
+                               AND COALESCE(work_id, '') = COALESCE(?, '') AND read_at IS NULL`),
+    unreadCount: q('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL'),
+    markRead: q('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL'),
+
+    collectionById: q('SELECT * FROM collections WHERE id = ?'),
+    collectionsOf: q(`SELECT c.id, c.title, c.position,
+                        (SELECT COUNT(*) FROM works w WHERE w.collection_id = c.id AND (w.visibility = 'public' OR ?2)) AS count
+                      FROM collections c WHERE c.user_id = ?1 ORDER BY c.position, c.created_at`),
+    insertCollection: q('INSERT INTO collections (id, user_id, title, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)'),
+    updateCollection: q('UPDATE collections SET title = ?, position = ?, updated_at = ? WHERE id = ? AND user_id = ?'),
+    deleteCollection: q('DELETE FROM collections WHERE id = ? AND user_id = ?'),
+    arrangeWork: q('UPDATE works SET sort_key = ?, collection_id = ? WHERE id = ? AND user_id = ?'),
 
     insertReport: q('INSERT INTO reports (id, work_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?, ?)'),
     openReportCount: q('SELECT COUNT(DISTINCT work_id) AS n FROM reports WHERE resolved_at IS NULL'),
@@ -110,6 +135,7 @@ export function createRepo(db) {
       website: u.website,
       location: u.location,
       avatarUrl: mediaUrl(u.avatar_key),
+      links: linkList(u.links),
       role: u.role === 'admin' ? 'admin' : undefined,
       createdAt: isoDate(u.created_at),
     };
@@ -121,6 +147,7 @@ export function createRepo(db) {
       ...publicUser(u),
       email: u.email,
       emailConfirmed: Boolean(u.email_verified_at),
+      notifyEmail: Boolean(u.notify_email),
       role: u.role,
       pinnedWorkId: u.pinned_work_id || null,
     };
@@ -148,6 +175,7 @@ export function createRepo(db) {
       likes: w.likes_count,
       views: w.views_count,
       bytes: w.original_bytes,
+      collectionId: w.collection_id || null,
       createdAt: isoDate(w.created_at),
       updatedAt: isoDate(w.updated_at),
       images: {
@@ -164,10 +192,15 @@ export function createRepo(db) {
   const WORK_COLUMNS = `w.*, u.username AS a_username, u.display_name AS a_display_name, u.avatar_key AS a_avatar_key`;
 
   // confirmedOnly keeps out the works of people who have not confirmed their e-mail (Explore).
-  function listWorks({ sort = 'latest', userId = null, viewerId = null, includeUnlisted = false, followingOf = null, confirmedOnly = false, cursor, limit = 24, excludeId = null }) {
+  // sort: 'latest' (newest first), 'top' (most appreciated) or 'profile' (the order the author arranged).
+  function listWorks({ sort = 'latest', userId = null, viewerId = null, includeUnlisted = false, followingOf = null, confirmedOnly = false, collectionId = null, cursor, limit = 24, excludeId = null }) {
     const where = [`u.status = 'active'`];
-    if (confirmedOnly) where.push('u.email_verified_at IS NOT NULL');
     const params = [];
+    if (collectionId) {
+      where.push('w.collection_id = ?');
+      params.push(collectionId);
+    }
+    if (confirmedOnly) where.push('u.email_verified_at IS NOT NULL');
     if (userId) {
       where.push('w.user_id = ?');
       params.push(userId);
@@ -183,7 +216,14 @@ export function createRepo(db) {
     }
 
     let order;
-    if (sort === 'top') {
+    if (sort === 'profile') {
+      const c = decodeCursor(cursor, 2);
+      if (c) {
+        where.push('(w.sort_key < ? OR (w.sort_key = ? AND w.id < ?))');
+        params.push(c[0], c[0], c[1]);
+      }
+      order = 'w.sort_key DESC, w.id DESC';
+    } else if (sort === 'top') {
       const c = decodeCursor(cursor, 3);
       if (c) {
         where.push('(w.likes_count < ? OR (w.likes_count = ? AND (w.created_at < ? OR (w.created_at = ? AND w.id < ?))))');
@@ -209,7 +249,9 @@ export function createRepo(db) {
     const last = page[page.length - 1];
     let nextCursor = null;
     if (rows.length > size && last) {
-      nextCursor = sort === 'top' ? encodeCursor([last.likes_count, last.created_at, last.id]) : encodeCursor([last.created_at, last.id]);
+      if (sort === 'top') nextCursor = encodeCursor([last.likes_count, last.created_at, last.id]);
+      else if (sort === 'profile') nextCursor = encodeCursor([last.sort_key, last.id]);
+      else nextCursor = encodeCursor([last.created_at, last.id]);
     }
 
     let liked = new Set();
@@ -246,8 +288,12 @@ export function createRepo(db) {
       return S.userById.get(id);
     },
 
-    updateProfile(id, { displayName, username, bio, website, location }) {
-      S.updateProfile.run(displayName, username, bio, website, location, now(), id);
+    updateProfile(id, { displayName, username, bio, website, location, links }) {
+      S.updateProfile.run(displayName, username, bio, website, location, JSON.stringify(links || {}), now(), id);
+      return S.userById.get(id);
+    },
+    setNotifyEmail(id, on) {
+      S.setNotifyEmail.run(on ? 1 : 0, now(), id);
       return S.userById.get(id);
     },
     setAvatar(id, key) {
@@ -321,13 +367,15 @@ export function createRepo(db) {
     workById: (id) => S.workById.get(id),
     workWithAuthor: (id) =>
       db
-        .prepare(`SELECT ${WORK_COLUMNS}, u.status AS a_status, u.pinned_work_id AS a_pinned, u.email_verified_at AS a_verified
-                  FROM works w JOIN users u ON u.id = w.user_id WHERE w.id = ?`)
+        .prepare(`SELECT ${WORK_COLUMNS}, u.status AS a_status, u.pinned_work_id AS a_pinned, u.email_verified_at AS a_verified,
+                         c.title AS c_title
+                  FROM works w JOIN users u ON u.id = w.user_id LEFT JOIN collections c ON c.id = w.collection_id
+                  WHERE w.id = ?`)
         .get(id),
     worksToday: (userId) => S.worksToday.get(userId, now() - 24 * 3600 * 1000).n,
     createWork(w) {
       const t = now();
-      S.insertWork.run(w.id, w.userId, w.title, w.caption, w.visibility, w.width, w.height, w.tone, w.originalKey, w.displayKey, w.thumbKey, w.originalBytes, t, t);
+      S.insertWork.run(w.id, w.userId, w.title, w.caption, w.visibility, w.width, w.height, w.tone, w.originalKey, w.displayKey, w.thumbKey, w.originalBytes, w.collectionId || null, t, t, t);
       return S.workById.get(w.id);
     },
     updateWork(id, { title, caption, visibility }) {
@@ -358,6 +406,138 @@ export function createRepo(db) {
     setFollow(followerId, followeeId, on) {
       if (on) S.insertFollow.run(followerId, followeeId, now());
       else S.deleteFollow.run(followerId, followeeId);
+    },
+
+    // Notifications: someone followed you, or appreciated one of your works.
+    notify(userId, actorId, type, workId = null) {
+      if (userId === actorId) return;
+      S.insertNotification.run(newId(14), userId, actorId, type, workId, now());
+    },
+    unnotify: (userId, actorId, type, workId = null) => S.dropUnreadNotification.run(userId, actorId, type, workId),
+    unreadCount: (userId) => S.unreadCount.get(userId).n,
+    markNotificationsRead: (userId) => S.markRead.run(now(), userId),
+    listNotifications(userId, { cursor, limit = 40 } = {}) {
+      const where = ['n.user_id = ?', `a.status = 'active'`];
+      const params = [userId];
+      const c = decodeCursor(cursor, 2);
+      if (c) {
+        where.push('(n.created_at < ? OR (n.created_at = ? AND n.id < ?))');
+        params.push(c[0], c[0], c[1]);
+      }
+      const size = Math.min(Math.max(Number(limit) || 40, 1), 100);
+      const rows = db
+        .prepare(`SELECT n.id, n.type, n.created_at, n.read_at,
+                         a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
+                         w.id AS w_id, w.title AS w_title, w.thumb_key AS w_thumb, w.width AS w_width, w.height AS w_height, w.tone AS w_tone
+                  FROM notifications n
+                  JOIN users a ON a.id = n.actor_id
+                  LEFT JOIN works w ON w.id = n.work_id
+                  WHERE ${where.join(' AND ')}
+                  ORDER BY n.created_at DESC, n.id DESC LIMIT ?`)
+        .all(...params, size + 1);
+      const page = rows.slice(0, size);
+      const last = page[page.length - 1];
+      return {
+        items: page.map((r) => ({
+          id: r.id,
+          type: r.type,
+          read: Boolean(r.read_at),
+          createdAt: isoDate(r.created_at),
+          actor: { id: r.a_id, username: r.a_username, displayName: r.a_display_name, avatarUrl: mediaUrl(r.a_avatar_key) },
+          work: r.w_id
+            ? { id: r.w_id, url: `/p/${r.w_id}`, title: r.w_title, width: r.w_width, height: r.w_height, tone: r.w_tone, thumb: mediaUrl(r.w_thumb) }
+            : null,
+        })),
+        nextCursor: rows.length > size && last ? encodeCursor([last.created_at, last.id]) : null,
+      };
+    },
+
+    // The weekly e-mail. Someone gets one when unread notifications arrived since their last e-mail, the oldest
+    // of them is a day old (so people who are on the site anyway are not mailed), and a week has passed.
+    digestCandidates(confirmedOnly, at = now()) {
+      return db
+        .prepare(`SELECT u.* FROM users u
+                  WHERE u.status = 'active' AND u.notify_email = 1
+                    AND (?1 = 0 OR u.email_verified_at IS NOT NULL)
+                    AND (u.digest_sent_at IS NULL OR u.digest_sent_at <= ?2)
+                    AND (SELECT MIN(n.created_at) FROM notifications n
+                         WHERE n.user_id = u.id AND n.read_at IS NULL AND n.created_at > COALESCE(u.digest_sent_at, 0)) <= ?3
+                  LIMIT 200`)
+        .all(confirmedOnly ? 1 : 0, at - 7 * DAY, at - DAY);
+    },
+    digestSummary(user) {
+      const since = user.digest_sent_at || 0;
+      const rows = db
+        .prepare(`SELECT n.type, a.display_name AS actor, w.title AS work
+                  FROM notifications n JOIN users a ON a.id = n.actor_id LEFT JOIN works w ON w.id = n.work_id
+                  WHERE n.user_id = ? AND n.read_at IS NULL AND n.created_at > ? AND a.status = 'active'
+                  ORDER BY n.created_at DESC LIMIT 500`)
+        .all(user.id, since);
+      const follows = rows.filter((r) => r.type === 'follow');
+      const likes = rows.filter((r) => r.type === 'like');
+      return {
+        followers: follows.length,
+        followerNames: [...new Set(follows.map((r) => r.actor))].slice(0, 3),
+        appreciations: likes.length,
+        works: [...new Set(likes.map((r) => r.work))].slice(0, 3),
+        workCount: new Set(likes.map((r) => r.work)).size,
+      };
+    },
+    markDigestSent: (userId, at = now()) => S.setDigestSent.run(at, userId),
+    // The token in the unsubscribe link of the weekly e-mail. Made once, then reused.
+    emailToken(user) {
+      if (user.email_token) return user.email_token;
+      const token = newToken(24);
+      S.setEmailToken.run(token, user.id);
+      return token;
+    },
+    userByEmailToken: (token) => S.userByEmailToken.get(token),
+
+    // Collections and the order of a profile
+    collectionById: (id) => S.collectionById.get(id),
+    collectionsOf(userId, includeUnlisted = false) {
+      return S.collectionsOf.all(userId, includeUnlisted ? 1 : 0).map((c) => ({ id: c.id, title: c.title, count: c.count }));
+    },
+    // Everything the Arrange sheet needs: every collection and every work, in profile order.
+    arrangement(userId) {
+      const works = db
+        .prepare(`SELECT * FROM works WHERE user_id = ? ORDER BY sort_key DESC, id DESC LIMIT 2000`)
+        .all(userId)
+        .map((w) => ({
+          id: w.id,
+          title: w.title,
+          visibility: w.visibility,
+          width: w.width,
+          height: w.height,
+          tone: w.tone,
+          thumb: mediaUrl(w.thumb_key),
+          collectionId: w.collection_id || null,
+          createdAt: isoDate(w.created_at),
+        }));
+      return { collections: this.collectionsOf(userId, true), works };
+    },
+    // collections: [{ key, title }] in order (key is an existing id, or a new key made by the page);
+    // works: [{ id, collection }] in order, where collection is a key or null.
+    saveArrangement(userId, { collections, works }) {
+      return transaction(db, () => {
+        const t = now();
+        const existing = new Set(S.collectionsOf.all(userId, 1).map((c) => c.id));
+        const idFor = new Map();
+        collections.forEach((c, i) => {
+          if (existing.has(c.key)) {
+            S.updateCollection.run(c.title, i, t, c.key, userId);
+            idFor.set(c.key, c.key);
+          } else {
+            const id = newId(10);
+            S.insertCollection.run(id, userId, c.title, i, t, t);
+            idFor.set(c.key, id);
+          }
+        });
+        works.forEach((w, i) => {
+          S.arrangeWork.run(works.length - i, w.collection ? idFor.get(w.collection) || null : null, w.id, userId);
+        });
+        for (const id of existing) if (![...idFor.values()].includes(id)) S.deleteCollection.run(id, userId);
+      });
     },
 
     // Reports (moderation)

@@ -33,6 +33,8 @@ The composition is computed from the image itself (detected points, distances an
 - The editor is a prebuilt Vite/React bundle (`public/assets/index-fa1n-8.js`) plus `public/index.html`. There is no source project; the app's structure and logic must stay as they are. Visual changes are made through CSS overrides in `index.html` and small, targeted bundle patches only when a feature needs them.
 - The platform is a small Node server (Express 5, SQLite through `node:sqlite`, no build step) that serves the editor, the pages and a JSON API. Uploads and the database live in one data folder that must be on persistent storage.
 - The platform wraps the editor from outside (`public/platform/studio.js`): an Explore link, Publish beside Download PNG, and the account. It never changes what the editor does.
+- People hear about follows and appreciations under a bell, and (with e-mail set up) in at most one short summary e-mail a week, which one click stops. Nothing else is mailed apart from account e-mails.
+- Owners arrange their own profile: any order, and optional collections that visitors open one at a time. New works go to the top.
 - New accounts confirm their e-mail by link; until then their works stay on their own profile only (not Explore or search engines), and they cannot appreciate or follow. Sign-up can run Cloudflare Turnstile. Visitor counts come from Cloudflare Web Analytics or Plausible, cookie-free, and only when configured.
 - Interface language: English.
 - Bundled typeface files: Telegraf (UltraLight, Regular, Bold).
@@ -53,6 +55,7 @@ The composition is computed from the image itself (detected points, distances an
 2. Every control earns a visible change; exploration should feel immediate and playful.
 3. Respect the existing app: restyle and wrap it, never rewrite its behavior.
 4. Laptop-first, phone-capable.
-5. A profile is a calm, balanced gallery: who made it, a featured work, honest counts, then every work on an equal mat.
+5. A profile is a calm, balanced gallery: who made it, a featured work, honest counts, then every work on an equal mat, in the order its maker chose.
 6. Publishing never costs the work: signing up happens inside the Publish sheet, and the poster is never lost on the way.
 7. Only the finished poster leaves the device; the source photo stays with the maker.
+8. Notifications inform, they do not pull: no streaks, no red badges, no daily e-mails.

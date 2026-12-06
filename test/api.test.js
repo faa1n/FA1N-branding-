@@ -16,14 +16,17 @@ const { openDatabase } = await import('../server/db.js');
 const { resetRateLimits } = await import('../server/security.js');
 const { config } = await import('../server/config.js');
 const { outbox } = await import('../server/mail.js');
+const { runDigest } = await import('../server/digest.js');
 
 let server;
 let base;
 let db;
+let repo;
 
 before(async () => {
   db = openDatabase(path.join(dataDir, 'test.db'));
   const app = createApp({ db });
+  repo = app.locals.repo;
   await new Promise((resolve) => {
     server = app.listen(0, '127.0.0.1', resolve);
   });
@@ -577,5 +580,223 @@ describe('e-mail confirmation, the sign-up check and visitor counts', () => {
     } finally {
       config.analytics.cloudflareToken = '';
     }
+  });
+});
+
+describe('notifications, the weekly e-mail, arranging a profile and social links', () => {
+  const DAY = 24 * 3600 * 1000;
+  const unread = async (c) => (await c.get('/api/auth/me')).data.user.unreadNotifications;
+
+  test('follows and appreciations notify the author once, and opening them marks them read', async () => {
+    const nadia = client(base);
+    const omar = client(base);
+    const rana = client(base);
+    await signup(nadia, 'nadia');
+    await signup(omar, 'omar');
+    await signup(rana, 'rana');
+    const work = (await nadia.post('/api/works', { form: workForm({ title: 'Salt Flats' }) })).data.work;
+
+    assert.equal(await unread(nadia), 0);
+    await omar.post(`/api/works/${work.id}/like`);
+    await omar.post(`/api/works/${work.id}/like`);
+    await omar.post('/api/users/nadia/follow');
+    await rana.post(`/api/works/${work.id}/like`);
+    assert.equal(await unread(nadia), 3, 'two appreciations and a follow; liking twice counts once');
+
+    // Taking it back before it was seen takes the notification away too.
+    await rana.del(`/api/works/${work.id}/like`);
+    assert.equal(await unread(nadia), 2);
+    await rana.post(`/api/works/${work.id}/like`);
+    assert.equal(await unread(nadia), 3);
+
+    const list = await nadia.get('/api/me/notifications');
+    assert.equal(list.status, 200);
+    assert.equal(list.data.unread, 3);
+    assert.equal(list.data.items.length, 3);
+    const likes = list.data.items.filter((n) => n.type === 'like');
+    assert.deepEqual(new Set(likes.map((n) => n.actor.username)), new Set(['omar', 'rana']));
+    assert.equal(likes[0].work.title, 'Salt Flats');
+    assert.equal(likes[0].work.url, `/p/${work.id}`);
+    assert.ok(list.data.items.every((n) => !n.read));
+    assert.equal(list.data.items.find((n) => n.type === 'follow').work, null);
+
+    assert.equal((await nadia.post('/api/me/notifications/read')).status, 200);
+    assert.equal(await unread(nadia), 0);
+    assert.ok((await nadia.get('/api/me/notifications')).data.items.every((n) => n.read));
+
+    // Once seen, unliking and liking again does not ping a second time.
+    await rana.del(`/api/works/${work.id}/like`);
+    await rana.post(`/api/works/${work.id}/like`);
+    assert.equal(await unread(nadia), 0);
+    assert.equal((await nadia.get('/api/me/notifications')).data.items.length, 3);
+
+    // Only the people involved are notified, and nobody about their own actions.
+    assert.equal(await unread(omar), 0);
+    assert.equal((await client(base).get('/api/me/notifications')).status, 401);
+    const pageRes = await client(base).get('/notifications', { raw: true, origin: false });
+    assert.equal(pageRes.status, 302);
+    assert.match(pageRes.headers.get('location'), /^\/signin/);
+    assert.equal((await nadia.get('/notifications', { raw: true, origin: false })).status, 200);
+  });
+
+  test('the weekly e-mail sums up what is unread, once a week, and stops from its link', async () => {
+    const sami = client(base);
+    const tala = client(base);
+    const umar = client(base);
+    await signup(sami, 'sami');
+    await signup(tala, 'tala');
+    await signup(umar, 'umar');
+    const work = (await sami.post('/api/works', { form: workForm({ title: 'Night Market' }) })).data.work;
+    await tala.post('/api/users/sami/follow');
+    await tala.post(`/api/works/${work.id}/like`);
+    const digests = () => outbox.filter((m) => m.to === 'sami@example.com' && /Your week on/.test(m.subject));
+
+    await runDigest(repo, Date.now());
+    assert.equal(digests().length, 0, 'nothing is mailed while the news is less than a day old');
+
+    const t = Date.now();
+    await runDigest(repo, t + 2 * DAY);
+    assert.equal(digests().length, 1);
+    const mail = digests()[0];
+    assert.match(mail.subject, /1 new follower, 1 appreciation/);
+    assert.ok(mail.lines.some((l) => /TALA started following you/.test(l)));
+    assert.ok(mail.lines.some((l) => /Night Market/.test(l)));
+    assert.match(mail.link, /\/notifications$/);
+    assert.match(mail.unsubscribeUrl, /\/unsubscribe\?token=/);
+    assert.equal(db.prepare('SELECT digest_sent_at FROM users WHERE username = ?').get('sami').digest_sent_at, t + 2 * DAY);
+
+    await runDigest(repo, t + 3 * DAY);
+    assert.equal(digests().length, 1, 'one e-mail a week at most');
+
+    // Next week's e-mail only tells what is new since the last one.
+    db.prepare('UPDATE users SET digest_sent_at = ? WHERE username = ?').run(Date.now() - 1, 'sami');
+    await umar.post('/api/users/sami/follow');
+    await runDigest(repo, Date.now() + 8 * DAY);
+    assert.equal(digests().length, 2);
+    assert.ok(digests()[1].lines.some((l) => /UMAR started following you/.test(l)));
+    assert.ok(!digests()[1].lines.some((l) => /TALA/.test(l)));
+
+    // The link asks first (mail scanners open links), then the button turns the e-mail off.
+    const token = new URL(mail.unsubscribeUrl).searchParams.get('token');
+    const pageRes = await client(base).get(`/unsubscribe?token=${encodeURIComponent(token)}`, { raw: true, origin: false });
+    assert.equal(pageRes.status, 200);
+    assert.match(await pageRes.text(), /noindex/);
+    assert.equal(db.prepare('SELECT notify_email FROM users WHERE username = ?').get('sami').notify_email, 1);
+    assert.equal((await client(base).post('/api/unsubscribe', { json: { token: 'x'.repeat(30) } })).status, 400);
+    assert.equal((await client(base).post('/api/unsubscribe', { json: { token } })).status, 200);
+    assert.equal((await sami.get('/api/auth/me')).data.user.notifyEmail, false);
+
+    db.prepare('UPDATE users SET digest_sent_at = NULL WHERE username = ?').run('sami');
+    await runDigest(repo, Date.now() + 30 * DAY);
+    assert.equal(digests().length, 2, 'no e-mail after unsubscribing');
+
+    const back = await sami.patch('/api/me/preferences', { json: { notifyEmail: true } });
+    assert.equal(back.data.user.notifyEmail, true);
+  });
+
+  test('a profile is arranged: order, collections, filters, and publishing into a collection', async () => {
+    const kenzo = client(base);
+    const lena = client(base);
+    await signup(kenzo, 'kenzo');
+    await signup(lena, 'lena');
+    const publish = async (c, title, extra = {}) => {
+      const form = workForm({ title });
+      for (const [k, v] of Object.entries(extra)) form.append(k, v);
+      return c.post('/api/works', { form });
+    };
+    const a = (await publish(kenzo, 'A')).data.work;
+    const b = (await publish(kenzo, 'B')).data.work;
+    const c = (await publish(kenzo, 'C')).data.work;
+    const titles = async (url, who = client(base)) => (await who.get(url)).data.works.map((w) => w.title);
+
+    assert.deepEqual(await titles('/api/users/kenzo/works'), ['C', 'B', 'A'], 'newest first until arranged');
+    const start = await kenzo.get('/api/me/arrangement');
+    assert.deepEqual(start.data.works.map((w) => w.title), ['C', 'B', 'A']);
+    assert.deepEqual(start.data.collections, []);
+
+    const saved = await kenzo.put('/api/me/arrangement', {
+      json: {
+        collections: [{ key: 'new-1', title: '  Series one ' }],
+        works: [
+          { id: a.id, collection: 'new-1' },
+          { id: c.id, collection: null },
+          { id: b.id, collection: 'new-1' },
+        ],
+      },
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    assert.deepEqual(saved.data.works.map((w) => w.title), ['A', 'C', 'B']);
+    const series = saved.data.collections[0];
+    assert.equal(series.title, 'Series one');
+    assert.equal(series.count, 2);
+
+    assert.deepEqual(await titles('/api/users/kenzo/works'), ['A', 'C', 'B']);
+    assert.deepEqual(await titles(`/api/users/kenzo/works?collection=${series.id}`), ['A', 'B']);
+    const profile = await client(base).get('/api/users/kenzo');
+    assert.deepEqual(profile.data.collections, [{ id: series.id, title: 'Series one', count: 2 }]);
+
+    // A new work goes to the top, and can be filed into a collection as it is published.
+    const d = await publish(kenzo, 'D', { collection: series.id });
+    assert.equal(d.status, 201, JSON.stringify(d.data));
+    assert.deepEqual(await titles('/api/users/kenzo/works'), ['D', 'A', 'C', 'B']);
+    assert.deepEqual(await titles(`/api/users/kenzo/works?collection=${series.id}`), ['D', 'A', 'B']);
+    assert.deepEqual((await client(base).get(`/api/works/${d.data.work.id}`)).data.work.collection, { id: series.id, title: 'Series one' });
+    assert.equal((await publish(lena, 'Not yours', { collection: series.id })).status, 400);
+
+    // The page must send every work: if one appeared meanwhile, nothing is saved.
+    const stale = await kenzo.put('/api/me/arrangement', {
+      json: { collections: [], works: [a, b, c].map((w) => ({ id: w.id, collection: null })) },
+    });
+    assert.equal(stale.status, 409);
+    assert.equal(stale.data.error.code, 'changed');
+    assert.equal((await lena.put('/api/me/arrangement', { json: { collections: [], works: [{ id: a.id, collection: null }] } })).status, 400);
+    const unnamed = await kenzo.put('/api/me/arrangement', { json: { collections: [{ key: series.id, title: '   ' }], works: [] } });
+    assert.equal(unnamed.status, 400);
+    assert.ok(unnamed.data.error.fields['collection-0']);
+
+    // An empty collection shows to its owner only.
+    const all = (await kenzo.get('/api/me/arrangement')).data.works.map((w) => ({ id: w.id, collection: w.collectionId }));
+    const withEmpty = await kenzo.put('/api/me/arrangement', {
+      json: { collections: [{ key: series.id, title: 'Series one' }, { key: 'new-2', title: 'Later' }], works: all },
+    });
+    assert.equal(withEmpty.status, 200);
+    assert.equal((await kenzo.get('/api/users/kenzo')).data.collections.length, 2);
+    assert.equal((await client(base).get('/api/users/kenzo')).data.collections.length, 1);
+
+    // Removing a collection keeps its works on the profile.
+    const cleared = await kenzo.put('/api/me/arrangement', { json: { collections: [], works: all.map((w) => ({ id: w.id, collection: null })) } });
+    assert.equal(cleared.status, 200);
+    assert.deepEqual(cleared.data.collections, []);
+    assert.deepEqual(await titles('/api/users/kenzo/works'), ['D', 'A', 'C', 'B']);
+    assert.equal((await client(base).get(`/api/works/${d.data.work.id}`)).data.work.collection, null);
+  });
+
+  test('social links keep only the handle and always point at the network itself', async () => {
+    const c = client(base);
+    await signup(c, 'yara');
+    const res = await c.patch('/api/me/profile', {
+      json: { links: { instagram: 'https://www.instagram.com/yara.makes/?hl=en', x: '@yara_x', linkedin: 'linkedin.com/in/yara-n', behance: '' } },
+    });
+    assert.equal(res.status, 200, JSON.stringify(res.data));
+    assert.deepEqual(
+      res.data.user.links.map((l) => [l.network, l.handle, l.url]),
+      [
+        ['instagram', 'yara.makes', 'https://www.instagram.com/yara.makes/'],
+        ['x', 'yara_x', 'https://x.com/yara_x'],
+        ['linkedin', 'yara-n', 'https://www.linkedin.com/in/yara-n'],
+      ],
+    );
+
+    for (const bad of [{ instagram: 'https://evil.example/yara' }, { x: 'javascript:alert(1)' }, { linkedin: 'https://linkedin.com/company/x' }, { tiktok: 'a b' }]) {
+      const r = await c.patch('/api/me/profile', { json: { links: bad } });
+      assert.equal(r.status, 400, JSON.stringify(bad));
+      assert.ok(r.data.error.fields[`link-${Object.keys(bad)[0]}`]);
+    }
+
+    // Only the networks sent change; an empty one is removed; other edits leave links alone.
+    await c.patch('/api/me/profile', { json: { links: { x: '' } } });
+    await c.patch('/api/me/profile', { json: { bio: 'Posters from Beirut.' } });
+    const profile = await client(base).get('/api/users/yara');
+    assert.deepEqual(profile.data.user.links.map((l) => l.network), ['instagram', 'linkedin']);
   });
 });

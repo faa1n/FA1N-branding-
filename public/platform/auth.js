@@ -20,6 +20,13 @@ const passwordField = (name, label, autocomplete, hint = '') => h`
 
 const withNext = (path) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
 
+const unsubscribed = (already = false) => h`
+  <p class="fx-eyebrow">${site.name} e-mail</p>
+  <h1>${already ? 'Already off.' : 'Done. No more weekly e-mails.'}</h1>
+  <p>Your notifications still collect on the site, under the bell. To get the summary again, switch it on in Settings.</p>
+  <a class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" href="${getMe() ? '/settings#notifications' : '/signin?next=%2Fsettings%23notifications'}">${getMe() ? 'Open Settings' : 'Sign in'}</a>
+  <p class="fx-auth__alt"><a class="fx-link" href="/">Open the Studio</a></p>`;
+
 const views = {
   signin: () => h`
     <p class="fx-eyebrow">${site.name} account</p>
@@ -96,6 +103,30 @@ const views = {
       <p class="fx-auth__alt"><a class="fx-link" href="/">Open the Studio</a></p>`;
   },
 
+  // Where "Unsubscribe" in the weekly e-mail lands. Nothing changes until the button is pressed,
+  // because mail scanners open links on their own.
+  unsubscribe: () => {
+    const state = page?.unsubscribe || {};
+    const me = getMe();
+    if (!state.valid) {
+      return h`
+        <p class="fx-eyebrow">${site.name} e-mail</p>
+        <h1>This link did not work.</h1>
+        <p>It may be from an older e-mail. You can turn the weekly summary off in Settings at any time.</p>
+        <a class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" href="${me ? '/settings#notifications' : '/signin?next=%2Fsettings%23notifications'}">${me ? 'Open Settings' : 'Sign in'}</a>`;
+    }
+    if (!state.on) return unsubscribed(true);
+    return h`
+      <p class="fx-eyebrow">${site.name} e-mail</p>
+      <h1>Stop the weekly summary?</h1>
+      <p>Once a week, <b>${state.email}</b> gets a short note of who followed you and which works people appreciated. Nothing else is sent, apart from e-mails about your account itself.</p>
+      <form class="fx-form" novalidate>
+        <p class="fx-error" data-error="form"></p>
+        <button class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" type="submit">Stop the weekly e-mail</button>
+      </form>
+      <p class="fx-auth__alt"><a class="fx-link" href="/">Keep it, and open the Studio</a></p>`;
+  },
+
   'reset-password': () => h`
     <p class="fx-eyebrow">${site.name} account</p>
     <h1>Choose a new password.</h1>
@@ -110,6 +141,8 @@ const views = {
 panel.innerHTML = String((views[mode] || views.signin)());
 // The token has done its job; keep it out of the address bar and the history.
 if (mode === 'confirm-email') history.replaceState(null, '', '/confirm-email');
+const unsubscribeToken = params.get('token') || '';
+if (mode === 'unsubscribe') history.replaceState(null, '', '/unsubscribe');
 const form = $('form', panel);
 const human = mode === 'signup' && form ? humanCheck($('[data-human]', form)) : null;
 
@@ -161,6 +194,11 @@ form?.addEventListener('submit', async (e) => {
         <p>If an account uses <b>${form.email.value}</b>, a link to choose a new password is on its way. It works for one hour.</p>
         ${res.emailEnabled ? '' : h`<p class="fx-notice"><strong>E-mail is not set up on this server yet.</strong> The site owner can find the link in the server log.</p>`}
         <p class="fx-auth__alt"><a class="fx-link" href="/signin">Back to sign in</a></p>`);
+    } else if (mode === 'unsubscribe') {
+      await api('POST', '/unsubscribe', { token: unsubscribeToken });
+      const me = getMe();
+      if (me) setMe({ ...me, notifyEmail: false });
+      panel.innerHTML = String(unsubscribed());
     } else if (mode === 'reset-password') {
       const { user } = await api('POST', '/auth/reset', { token: params.get('token') || '', password: form.password.value });
       setMe(user);

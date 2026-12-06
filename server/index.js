@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { openDatabase } from './db.js';
+import { startDigest } from './digest.js';
 import { mailEnabled } from './mail.js';
 import { analyticsName, turnstileEnabled } from './thirdparty.js';
 
@@ -17,6 +18,8 @@ try {
 
 const db = openDatabase();
 const app = createApp({ db });
+// The weekly e-mail (only when SMTP is set).
+startDigest(app.locals.repo);
 
 const server = app.listen(config.port, config.host, () => {
   console.log(`\n  ${config.siteName} is running`);
@@ -26,7 +29,8 @@ const server = app.listen(config.port, config.host, () => {
   console.log(`  ➜ E-mail:  ${mailEnabled() ? 'SMTP' : 'off (links are printed here)'}`);
   console.log(`  ➜ Confirm: ${config.verifyEmail ? 'new accounts confirm their e-mail' : 'off'}`);
   console.log(`  ➜ Bots:    ${turnstileEnabled() ? 'Turnstile on sign-up' : 'Turnstile off'}`);
-  console.log(`  ➜ Visits:  ${analyticsName() || 'not counted'}\n`);
+  console.log(`  ➜ Visits:  ${analyticsName() || 'not counted'}`);
+  console.log(`  ➜ Weekly:  ${mailEnabled() ? 'summary e-mails on' : 'summary e-mails off (needs SMTP)'}\n`);
 });
 
 function shutdown(signal) {

@@ -24,7 +24,7 @@ function getTransport() {
   return transport;
 }
 
-function layout({ title, intro, actionLabel, actionUrl, outro }) {
+function layout({ title, intro, lines = [], actionLabel, actionUrl, outro, unsubscribeUrl = '' }) {
   const name = escapeHtml(config.siteName);
   return `<!doctype html>
 <html><body style="margin:0;padding:0;background:#0B0B0C;">
@@ -34,20 +34,24 @@ function layout({ title, intro, actionLabel, actionUrl, outro }) {
         <tr><td style="padding:36px 36px 8px;font-family:Helvetica,Arial,sans-serif;font-weight:700;letter-spacing:0.14em;font-size:18px;color:#EDEBE6;">${name}</td></tr>
         <tr><td style="padding:16px 36px 0;font-family:Helvetica,Arial,sans-serif;font-size:26px;line-height:1.2;color:#EDEBE6;">${escapeHtml(title)}</td></tr>
         <tr><td style="padding:16px 36px 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#BEBCB6;">${escapeHtml(intro)}</td></tr>
+        ${lines.map((line) => `<tr><td style="padding:10px 36px 0;font-family:Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#EDEBE6;">&#8226;&nbsp; ${escapeHtml(line)}</td></tr>`).join('')}
         <tr><td style="padding:28px 36px 8px;">
           <a href="${escapeHtml(actionUrl)}" style="display:inline-block;padding:14px 26px;border-radius:999px;background:#EDEBE6;color:#0B0B0C;font-family:Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;letter-spacing:0.04em;text-decoration:none;">${escapeHtml(actionLabel)}</a>
         </td></tr>
-        <tr><td style="padding:20px 36px 36px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#9C9A94;">${escapeHtml(outro)}<br><br><span style="word-break:break-all;">${escapeHtml(actionUrl)}</span></td></tr>
+        <tr><td style="padding:20px 36px 36px;font-family:Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#9C9A94;">${escapeHtml(outro)}${unsubscribeUrl
+          ? ` <a href="${escapeHtml(unsubscribeUrl)}" style="color:#BEBCB6;">Unsubscribe</a>`
+          : `<br><br><span style="word-break:break-all;">${escapeHtml(actionUrl)}</span>`}</td></tr>
       </table>
     </td></tr>
   </table>
 </body></html>`;
 }
 
-async function deliver({ to, subject, title, intro, actionLabel, link, outro, logLabel }) {
-  const text = `${subject}\n\n${intro}\n\n${link}\n\n${outro}\n`;
+async function deliver({ to, subject, title, intro, lines = [], actionLabel, link, outro, logLabel, unsubscribeUrl = '' }) {
+  const list = lines.length ? `${lines.map((l) => `- ${l}`).join('\n')}\n\n` : '';
+  const text = `${subject}\n\n${intro}\n\n${list}${link}\n\n${outro}${unsubscribeUrl ? `\nUnsubscribe: ${unsubscribeUrl}` : ''}\n`;
   if (!mailEnabled()) {
-    if (process.env.NODE_ENV === 'test') outbox.push({ to, subject, link });
+    if (process.env.NODE_ENV === 'test') outbox.push({ to, subject, link, lines, unsubscribeUrl });
     else console.log(`\n[mail] SMTP is not configured. ${logLabel} for ${to}:\n${link}\n`);
     return { delivered: false };
   }
@@ -56,7 +60,8 @@ async function deliver({ to, subject, title, intro, actionLabel, link, outro, lo
     to,
     subject,
     text,
-    html: layout({ title, intro, actionLabel, actionUrl: link, outro }),
+    html: layout({ title, intro, lines, actionLabel, actionUrl: link, outro, unsubscribeUrl }),
+    ...(unsubscribeUrl ? { headers: { 'List-Unsubscribe': `<${unsubscribeUrl}>` } } : {}),
   });
   return { delivered: true };
 }
@@ -84,5 +89,37 @@ export function sendEmailConfirmation(user, link) {
     link,
     outro: `If you did not make an account on ${config.siteName}, ignore this e-mail and nothing happens.`,
     logLabel: 'E-mail confirmation link',
+  });
+}
+
+const names = (list, more) => {
+  if (!list.length) return '';
+  const extra = more - list.length;
+  if (extra > 0) return `${list.join(', ')} and ${extra} more`;
+  return list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]}` : list[0];
+};
+
+// The weekly summary: who followed, which works were appreciated. Sent only when something happened.
+export function sendDigest(user, summary, { link, unsubscribeUrl }) {
+  const parts = [];
+  if (summary.followers) parts.push(`${summary.followers} new follower${summary.followers === 1 ? '' : 's'}`);
+  if (summary.appreciations) parts.push(`${summary.appreciations} appreciation${summary.appreciations === 1 ? '' : 's'}`);
+  const lines = [];
+  if (summary.followers) lines.push(`${names(summary.followerNames, summary.followers)} started following you.`);
+  if (summary.appreciations) {
+    const works = names(summary.works.map((t) => `“${t}”`), summary.workCount);
+    lines.push(`People appreciated ${works}.`);
+  }
+  return deliver({
+    to: user.email,
+    subject: `Your week on ${config.siteName}: ${parts.join(', ')}`,
+    title: 'Your week',
+    intro: `Hi ${user.display_name}, here is what happened around your work since we last wrote.`,
+    lines,
+    actionLabel: 'See everything',
+    link,
+    outro: 'You get this at most once a week, and only when something happened.',
+    logLabel: 'Weekly summary',
+    unsubscribeUrl,
   });
 }

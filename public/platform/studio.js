@@ -369,6 +369,7 @@ function publishForm(body, sheet, shot) {
         </div>
         <span class="fx-hint" data-vis-hint>${publicHint()}</span>
       </div>
+      <div data-collection-slot></div>
       <label class="fx-check"><input type="checkbox" name="pin" ${me.pinnedWorkId ? '' : 'checked'}>
         <span><strong>Feature it on my profile</strong>Shown large at the top of your page.</span></label>
       <p class="fx-error" data-error="form"></p>
@@ -402,6 +403,20 @@ function publishForm(body, sheet, shot) {
 
   $('[data-cancel]', form).addEventListener('click', () => sheet.close());
 
+  // People who keep collections can file the work straight into one.
+  api('GET', '/me/collections')
+    .then(({ collections }) => {
+      const slot = $('[data-collection-slot]', form);
+      if (!collections.length || !slot) return;
+      slot.outerHTML = String(h`<label class="fx-field"><span class="fx-label"><span>Collection</span><span>Optional</span></span>
+        <select class="fx-select" name="collection">
+          <option value="">No collection</option>
+          ${collections.map((c) => h`<option value="${c.id}">${c.title}</option>`)}
+        </select>
+        <p class="fx-error" data-error="collection"></p></label>`);
+    })
+    .catch(() => {});
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const submit = $('[type="submit"]', form);
@@ -420,6 +435,7 @@ function publishForm(body, sheet, shot) {
       data.append('visibility', visibility);
       data.append('tone', shot.tone);
       data.append('pin', form.pin.checked ? '1' : '');
+      if (form.elements.collection?.value) data.append('collection', form.elements.collection.value);
       data.append('original', original, 'poster.png');
       data.append('display', shot.display, shot.display.type === 'image/webp' ? 'display.webp' : 'display.jpg');
       data.append('thumb', shot.thumb, shot.thumb.type === 'image/webp' ? 'thumb.webp' : 'thumb.jpg');

@@ -105,6 +105,42 @@ const MIGRATIONS = [
   );
   CREATE INDEX email_confirmations_user ON email_confirmations(user_id);
   `,
+  // 3: notifications, the weekly e-mail, social links, and arranging a profile (order and collections).
+  `
+  CREATE TABLE notifications (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    actor_id   TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type       TEXT NOT NULL,
+    work_id    TEXT REFERENCES works(id) ON DELETE CASCADE,
+    created_at INTEGER NOT NULL,
+    read_at    INTEGER
+  );
+  CREATE UNIQUE INDEX notifications_once ON notifications(user_id, actor_id, type, COALESCE(work_id, ''));
+  CREATE INDEX notifications_user ON notifications(user_id, created_at DESC, id DESC);
+  CREATE INDEX notifications_unread ON notifications(user_id) WHERE read_at IS NULL;
+
+  ALTER TABLE users ADD COLUMN notify_email INTEGER NOT NULL DEFAULT 1;
+  ALTER TABLE users ADD COLUMN digest_sent_at INTEGER;
+  ALTER TABLE users ADD COLUMN email_token TEXT;
+  ALTER TABLE users ADD COLUMN links TEXT NOT NULL DEFAULT '{}';
+
+  CREATE TABLE collections (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      TEXT NOT NULL,
+    position   INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+  CREATE INDEX collections_user ON collections(user_id, position);
+
+  ALTER TABLE works ADD COLUMN sort_key INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE works ADD COLUMN collection_id TEXT REFERENCES collections(id) ON DELETE SET NULL;
+  UPDATE works SET sort_key = created_at;
+  CREATE INDEX works_profile ON works(user_id, sort_key DESC, id DESC);
+  CREATE INDEX works_collection ON works(collection_id);
+  `,
 ];
 
 export function openDatabase(file = path.join(config.dataDir, 'fa1n.db')) {
