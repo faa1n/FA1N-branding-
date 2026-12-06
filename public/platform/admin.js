@@ -1,13 +1,55 @@
-// Moderation: the works people reported, one card per work, newest report first.
+// Moderation: how the site is doing (its own numbers), then the works people reported, one card per work,
+// newest report first.
 // Keep closes the reports and leaves the work up; Remove deletes the work and its files;
 // Suspend hides the author's profile and works and signs them out, until an admin restores them.
-import { $, api, busy, confirmSheet, getMe, h, icon, initPage, matFit, plural, revealImages, setMe, timeAgo, toast } from './core.js';
+import { $, api, busy, confirmSheet, formatCount, getMe, h, icon, initPage, matFit, plural, revealImages, setMe, timeAgo, toast } from './core.js';
 
 initPage();
 
 const root = $('#admin');
 let items = [];
+let overview = null;
 let painted = false;
+
+const week = (n) => (n ? h`<small>+${formatCount(n)} this week</small>` : h`<small>None this week</small>`);
+
+// The site's own numbers. Visitors, countries and pages come from the analytics provider, if one is set.
+function siteSection() {
+  if (!overview) return '';
+  const n = overview.numbers;
+  return h`
+    <section class="fx-mod__site" aria-labelledby="site-title">
+      <header class="fx-mod__head">
+        <div>
+          <p class="fx-eyebrow">Admin</p>
+          <h1 class="fx-title" id="site-title">The site</h1>
+        </div>
+        <p class="fx-hint">Counted by this server</p>
+      </header>
+      <dl class="fx-stats fx-mod__numbers">
+        <div><dt>Accounts</dt><dd>${formatCount(n.accounts)}</dd>${week(n.accountsWeek)}
+          ${overview.confirmEmail ? h`<small>${formatCount(n.confirmed)} confirmed their e-mail</small>` : ''}</div>
+        <div><dt>Works</dt><dd>${formatCount(n.works)}</dd>${week(n.worksWeek)}</div>
+        <div><dt>Work views</dt><dd>${formatCount(n.views)}</dd><small>One per visitor per work, every 6 hours</small></div>
+        <div><dt>Appreciations</dt><dd>${formatCount(n.appreciations)}</dd>${week(n.appreciationsWeek)}</div>
+      </dl>
+      ${overview.mostViewed.length
+        ? h`<p class="fx-section-label">Most viewed<small>Public works</small></p>
+          <ol class="fx-mod__top">
+            ${overview.mostViewed.map(
+              (w) => h`<li>
+                <a href="${w.url}"><img src="${w.images.thumb}" alt="" loading="lazy" decoding="async" width="${w.width}" height="${w.height}">
+                  <span><b>${w.title}</b><small>@${w.author.username}</small></span></a>
+                <span class="fx-measure">${formatCount(w.views)}</span>
+              </li>`,
+            )}
+          </ol>`
+        : ''}
+      <p class="fx-hint">${overview.analytics
+        ? `Visitors, countries and the pages they read are in your ${overview.analytics} dashboard.`
+        : 'Visitor counts (how many people, from where) are not switched on. The launch guide shows how to add Cloudflare Web Analytics in a few minutes.'}</p>
+    </section>`;
+}
 
 function head() {
   const n = items.length;
@@ -15,7 +57,7 @@ function head() {
     <header class="fx-mod__head">
       <div>
         <p class="fx-eyebrow">Moderation</p>
-        <h1 class="fx-title">Reports</h1>
+        <h2 class="fx-title">Reports</h2>
       </div>
       <p class="fx-mod__count"><span class="fx-measure">${String(n).padStart(2, '0')}</span>${n === 1 ? 'work waiting' : 'works waiting'}</p>
     </header>
@@ -85,6 +127,7 @@ function render() {
   // Cards rise in on the first paint only; later changes (keep, remove, suspend) redraw in place.
   root.innerHTML = String(h`
     <section class="fx-mod${painted ? ' is-settled' : ''}">
+      ${siteSection()}
       ${head()}
       ${items.length ? h`<ol class="fx-mod__list">${items.map(card)}</ol>` : empty()}
     </section>`);
@@ -180,7 +223,9 @@ root.addEventListener('click', (e) => {
 async function load() {
   root.innerHTML = String(h`<section class="fx-mod"><p class="fx-hint" role="status">Loading reports…</p></section>`);
   try {
-    ({ items } = await api('GET', '/admin/reports'));
+    const [reports, site] = await Promise.all([api('GET', '/admin/reports'), api('GET', '/admin/overview').catch(() => null)]);
+    items = reports.items;
+    overview = site;
     render();
   } catch (err) {
     root.innerHTML = String(h`<section class="fx-mod"><p class="fx-notice" role="alert">${err.message}</p></section>`);

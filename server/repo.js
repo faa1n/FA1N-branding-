@@ -15,7 +15,9 @@ export function createRepo(db) {
     updateProfile: q(`UPDATE users SET display_name = ?, username = ?, bio = ?, website = ?, location = ?, updated_at = ?
                       WHERE id = ?`),
     setAvatar: q('UPDATE users SET avatar_key = ?, updated_at = ? WHERE id = ?'),
-    setEmail: q('UPDATE users SET email = ?, updated_at = ? WHERE id = ?'),
+    // A new address starts unconfirmed.
+    setEmail: q('UPDATE users SET email = ?, email_verified_at = NULL, updated_at = ? WHERE id = ?'),
+    setEmailVerified: q('UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ?'),
     setPassword: q('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?'),
     setPinned: q('UPDATE users SET pinned_work_id = ?, updated_at = ? WHERE id = ?'),
     setRole: q('UPDATE users SET role = ?, updated_at = ? WHERE id = ?'),
@@ -38,6 +40,11 @@ export function createRepo(db) {
     useReset: q('UPDATE password_resets SET used_at = ? WHERE id = ?'),
     dropResets: q('DELETE FROM password_resets WHERE user_id = ?'),
     recentResets: q('SELECT COUNT(*) AS n FROM password_resets WHERE user_id = ? AND created_at > ?'),
+
+    insertConfirmation: q('INSERT INTO email_confirmations (id, user_id, email, created_at, expires_at) VALUES (?, ?, ?, ?, ?)'),
+    confirmationById: q('SELECT * FROM email_confirmations WHERE id = ? AND expires_at > ?'),
+    dropConfirmations: q('DELETE FROM email_confirmations WHERE user_id = ?'),
+    recentConfirmations: q('SELECT COUNT(*) AS n FROM email_confirmations WHERE user_id = ? AND created_at > ?'),
 
     workById: q('SELECT * FROM works WHERE id = ?'),
     insertWork: q(`INSERT INTO works (id, user_id, title, caption, visibility, width, height, tone, original_key, display_key,
@@ -69,11 +76,24 @@ export function createRepo(db) {
     openReportCount: q('SELECT COUNT(DISTINCT work_id) AS n FROM reports WHERE resolved_at IS NULL'),
     resolveReports: q('UPDATE reports SET resolved_at = ? WHERE work_id = ? AND resolved_at IS NULL'),
 
+    // ?1 = 1 lists only people who confirmed their e-mail.
     sitemapUsers: q(`SELECT username, updated_at FROM users u WHERE status = 'active'
+                     AND (?1 = 0 OR u.email_verified_at IS NOT NULL)
                      AND EXISTS (SELECT 1 FROM works w WHERE w.user_id = u.id AND w.visibility = 'public')
                      ORDER BY updated_at DESC LIMIT 5000`),
     sitemapWorks: q(`SELECT w.id, w.updated_at FROM works w JOIN users u ON u.id = w.user_id
-                     WHERE w.visibility = 'public' AND u.status = 'active' ORDER BY w.created_at DESC LIMIT 20000`),
+                     WHERE w.visibility = 'public' AND u.status = 'active' AND (?1 = 0 OR u.email_verified_at IS NOT NULL)
+                     ORDER BY w.created_at DESC LIMIT 20000`),
+
+    siteNumbers: q(`SELECT
+        (SELECT COUNT(*) FROM users) AS accounts,
+        (SELECT COUNT(*) FROM users WHERE email_verified_at IS NOT NULL) AS confirmed,
+        (SELECT COUNT(*) FROM users WHERE created_at > ?1) AS accountsWeek,
+        (SELECT COUNT(*) FROM works) AS works,
+        (SELECT COUNT(*) FROM works WHERE created_at > ?1) AS worksWeek,
+        (SELECT COALESCE(SUM(views_count), 0) FROM works) AS views,
+        (SELECT COUNT(*) FROM likes) AS appreciations,
+        (SELECT COUNT(*) FROM likes WHERE created_at > ?1) AS appreciationsWeek`),
   };
 
   // ───────────── Shapes sent to the browser ─────────────
@@ -97,7 +117,13 @@ export function createRepo(db) {
 
   function privateUser(u) {
     if (!u) return null;
-    return { ...publicUser(u), email: u.email, role: u.role, pinnedWorkId: u.pinned_work_id || null };
+    return {
+      ...publicUser(u),
+      email: u.email,
+      emailConfirmed: Boolean(u.email_verified_at),
+      role: u.role,
+      pinnedWorkId: u.pinned_work_id || null,
+    };
   }
 
   function authorOf(row) {
@@ -137,8 +163,10 @@ export function createRepo(db) {
 
   const WORK_COLUMNS = `w.*, u.username AS a_username, u.display_name AS a_display_name, u.avatar_key AS a_avatar_key`;
 
-  function listWorks({ sort = 'latest', userId = null, viewerId = null, includeUnlisted = false, followingOf = null, cursor, limit = 24, excludeId = null }) {
+  // confirmedOnly keeps out the works of people who have not confirmed their e-mail (Explore).
+  function listWorks({ sort = 'latest', userId = null, viewerId = null, includeUnlisted = false, followingOf = null, confirmedOnly = false, cursor, limit = 24, excludeId = null }) {
     const where = [`u.status = 'active'`];
+    if (confirmedOnly) where.push('u.email_verified_at IS NOT NULL');
     const params = [];
     if (userId) {
       where.push('w.user_id = ?');
@@ -227,7 +255,10 @@ export function createRepo(db) {
       return S.userById.get(id);
     },
     setEmail(id, email) {
-      S.setEmail.run(email, now(), id);
+      transaction(db, () => {
+        S.setEmail.run(email, now(), id);
+        S.dropConfirmations.run(id);
+      });
       return S.userById.get(id);
     },
     setPassword: (id, hash) => S.setPassword.run(hash, now(), id),
@@ -270,11 +301,27 @@ export function createRepo(db) {
       });
     },
 
+    // E-mail confirmation. The id is a SHA-256 of the token in the link.
+    insertConfirmation: (id, userId, email, expiresAt) => S.insertConfirmation.run(id, userId, email, now(), expiresAt),
+    recentConfirmations: (userId, sinceMs) => S.recentConfirmations.get(userId, now() - sinceMs).n,
+    // Confirms the address the link was sent to, if it is still the account's address. Returns the user, or null.
+    confirmEmail(id) {
+      return transaction(db, () => {
+        const row = S.confirmationById.get(id, now());
+        if (!row) return null;
+        const user = S.userById.get(row.user_id);
+        if (!user || user.status !== 'active' || user.email.toLowerCase() !== row.email.toLowerCase()) return null;
+        S.setEmailVerified.run(now(), now(), user.id);
+        S.dropConfirmations.run(user.id);
+        return S.userById.get(user.id);
+      });
+    },
+
     // Works
     workById: (id) => S.workById.get(id),
     workWithAuthor: (id) =>
       db
-        .prepare(`SELECT ${WORK_COLUMNS}, u.status AS a_status, u.pinned_work_id AS a_pinned
+        .prepare(`SELECT ${WORK_COLUMNS}, u.status AS a_status, u.pinned_work_id AS a_pinned, u.email_verified_at AS a_verified
                   FROM works w JOIN users u ON u.id = w.user_id WHERE w.id = ?`)
         .get(id),
     worksToday: (userId) => S.worksToday.get(userId, now() - 24 * 3600 * 1000).n,
@@ -342,6 +389,18 @@ export function createRepo(db) {
     },
     resolveReports: (workId) => S.resolveReports.run(now(), workId),
 
-    sitemap: () => ({ users: S.sitemapUsers.all(), works: S.sitemapWorks.all() }),
+    sitemap: (confirmedOnly) => ({ users: S.sitemapUsers.all(confirmedOnly ? 1 : 0), works: S.sitemapWorks.all(confirmedOnly ? 1 : 0) }),
+
+    // For admins: how the site is doing, and which works people open most.
+    siteNumbers() {
+      const n = S.siteNumbers.get(now() - 7 * 24 * 3600 * 1000);
+      const mostViewed = db
+        .prepare(`SELECT ${WORK_COLUMNS} FROM works w JOIN users u ON u.id = w.user_id
+                  WHERE w.visibility = 'public' AND u.status = 'active' AND w.views_count > 0
+                  ORDER BY w.views_count DESC, w.created_at DESC LIMIT 5`)
+        .all()
+        .map((w) => workDto(w));
+      return { numbers: { ...n }, mostViewed };
+    },
   };
 }

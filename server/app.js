@@ -9,6 +9,7 @@ import { UPLOADS_DIR } from './images.js';
 import { createPages, renderNotFound, renderPage } from './pages.js';
 import { createRepo } from './repo.js';
 import { mediaHeaders, securityHeaders } from './security.js';
+import { HttpError } from './util.js';
 
 export function createApp({ db }) {
   const repo = createRepo(db);
@@ -97,7 +98,8 @@ export function createApp({ db }) {
       message = 'The request is too large.';
     }
 
-    if (status >= 500) {
+    // Errors the code raised on purpose (HttpError) keep their message; anything unexpected is logged and hidden.
+    if (status >= 500 && !(err instanceof HttpError)) {
       console.error(`[error] ${req.method} ${req.originalUrl}`, err);
       code = 'server_error';
       message = 'Something went wrong on our side. Try again in a moment.';

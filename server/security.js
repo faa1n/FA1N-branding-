@@ -1,24 +1,33 @@
 import { config } from './config.js';
+import { cspSources } from './thirdparty.js';
 import { HttpError } from './util.js';
 
-// The editor page ships its own inline scripts and styles, so 'unsafe-inline' stays; everything else is locked to this site.
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' data: https://fonts.gstatic.com",
-  "img-src 'self' data: blob:",
-  "media-src 'self' blob:",
-  "connect-src 'self'",
-  "worker-src 'self' blob:",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-].join('; ');
+// The editor page ships its own inline scripts and styles, so 'unsafe-inline' stays; everything else is locked
+// to this site, plus the Turnstile and analytics hosts when those are switched on.
+function csp() {
+  const extra = cspSources();
+  const list = (base, more) => [base, ...more].join(' ');
+  return [
+    "default-src 'self'",
+    list("script-src 'self' 'unsafe-inline'", extra.script),
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' data: https://fonts.gstatic.com",
+    "img-src 'self' data: blob:",
+    "media-src 'self' blob:",
+    list("connect-src 'self'", extra.connect),
+    extra.frame.length ? list("frame-src 'self'", extra.frame) : '',
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
 
 export function securityHeaders(req, res, next) {
-  res.setHeader('Content-Security-Policy', CSP);
+  res.setHeader('Content-Security-Policy', csp());
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'DENY');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');

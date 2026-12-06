@@ -33,6 +33,7 @@ The composition is computed from the image itself (detected points, distances an
 - The editor is a prebuilt Vite/React bundle (`public/assets/index-fa1n-8.js`) plus `public/index.html`. There is no source project; the app's structure and logic must stay as they are. Visual changes are made through CSS overrides in `index.html` and small, targeted bundle patches only when a feature needs them.
 - The platform is a small Node server (Express 5, SQLite through `node:sqlite`, no build step) that serves the editor, the pages and a JSON API. Uploads and the database live in one data folder that must be on persistent storage.
 - The platform wraps the editor from outside (`public/platform/studio.js`): an Explore link, Publish beside Download PNG, and the account. It never changes what the editor does.
+- New accounts confirm their e-mail by link; until then their works stay on their own profile only (not Explore or search engines), and they cannot appreciate or follow. Sign-up can run Cloudflare Turnstile. Visitor counts come from Cloudflare Web Analytics or Plausible, cookie-free, and only when configured.
 - Interface language: English.
 - Bundled typeface files: Telegraf (UltraLight, Regular, Bold).
 - Built on the open "Brand Assets Generator" by Yordan Stoyanov; the original credits and corner texts still appear as defaults inside the canvas.

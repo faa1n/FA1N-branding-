@@ -79,6 +79,7 @@ export const icon = {
   flag: () => svg('<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>'),
   image: () => svg('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>'),
   upload: () => svg('<path d="M12 20V9M7 14l5-5 5 5M5 4h14"/>'),
+  mail: () => svg('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>'),
 };
 
 // ───────────── Server ─────────────
@@ -160,7 +161,7 @@ export async function signOut() {
   setMe(null);
 }
 
-const AUTH_PAGES = ['/signin', '/signup', '/forgot-password', '/reset-password'];
+const AUTH_PAGES = ['/signin', '/signup', '/forgot-password', '/reset-password', '/confirm-email'];
 
 export function signInUrl(next) {
   if (next === undefined) {
@@ -172,6 +173,136 @@ export function signInUrl(next) {
     next = location.pathname + location.search;
   }
   return `/signin?next=${encodeURIComponent(next)}`;
+}
+
+// ───────────── E-mail confirmation ─────────────
+
+// True while the site asks this person to confirm their e-mail.
+export const needsConfirmation = (user = me) => Boolean(user && site.confirmEmail && !user.emailConfirmed);
+
+// Sends another confirmation link. Shows the outcome as a toast; resolves true when a link went out.
+export async function resendConfirmation(button) {
+  if (button) busy(button, true);
+  try {
+    const res = await api('POST', '/me/confirm-email');
+    if (res.confirmed) {
+      await refreshMe().catch(() => {});
+      toast('Your e-mail is already confirmed.');
+      return false;
+    }
+    toast(res.emailEnabled ? `A new link is on its way to ${me?.email}.` : 'E-mail is not set up on this server yet. The link is in the server log.', { duration: 5000 });
+    return true;
+  } catch (err) {
+    toast(err.message, { duration: 5000 });
+    return false;
+  } finally {
+    if (button) busy(button, false);
+  }
+}
+
+// A slim bar under the top bar until the e-mail is confirmed.
+function renderConfirmBar() {
+  const bar = $('.fx-topbar');
+  if (!bar || AUTH_PAGES.includes(location.pathname)) return;
+  const paint = () => {
+    $('.fx-confirm')?.remove();
+    if (!needsConfirmation()) return;
+    bar.insertAdjacentHTML(
+      'afterend',
+      String(h`
+        <div class="fx-confirm" role="status">
+          <span class="fx-confirm__mark" aria-hidden="true">${icon.mail()}</span>
+          <p><strong>Confirm your e-mail.</strong> We sent a link to <b>${me.email}</b>. Until you open it, your works stay out of Explore and you cannot appreciate or follow.</p>
+          <button class="fx-btn fx-btn--sm fx-btn--quiet" type="button" data-resend>Send it again</button>
+        </div>`),
+    );
+    const resend = $('.fx-confirm [data-resend]');
+    resend.addEventListener('click', () => resendConfirmation(resend));
+  };
+  paint();
+  onMe(paint);
+}
+
+// ───────────── Bot check (Cloudflare Turnstile) ─────────────
+
+let turnstileScript = null;
+function loadTurnstile() {
+  if (window.turnstile) return Promise.resolve(window.turnstile);
+  if (!turnstileScript) {
+    turnstileScript = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+      s.async = true;
+      s.onload = () => resolve(window.turnstile);
+      s.onerror = () => {
+        turnstileScript = null;
+        s.remove();
+        reject(new Error('blocked'));
+      };
+      document.head.appendChild(s);
+    });
+  }
+  return turnstileScript;
+}
+
+const humanError = (message) => new ApiError(0, { error: { code: 'not_human', message } });
+
+// Puts the check in `slot` (it stays invisible unless Cloudflare needs a click). Returns null when the site
+// does not use it; otherwise { token(), reset() }: token() waits for a fresh answer, reset() asks for another.
+export function humanCheck(slot) {
+  if (!site.turnstile || !slot) return null;
+  let widget = null;
+  let token = '';
+  let broken = '';
+  let waiters = [];
+  const settle = (value) => {
+    token = value;
+    waiters.splice(0).forEach((w) => w.resolve(value));
+  };
+  const breakWith = (message) => {
+    broken = message;
+    waiters.splice(0).forEach((w) => w.reject(humanError(message)));
+  };
+
+  loadTurnstile()
+    .then((ts) => {
+      if (!slot.isConnected) return;
+      widget = ts.render(slot, {
+        sitekey: site.turnstile,
+        action: 'signup',
+        theme: 'dark',
+        appearance: 'interaction-only',
+        size: 'flexible',
+        callback: settle,
+        'expired-callback': () => {
+          token = '';
+        },
+        'error-callback': () => breakWith('The check that you are a person could not finish. Reload the page and try again.'),
+      });
+    })
+    .catch(() => breakWith('The sign-up check could not load. If a blocker is on, allow challenges.cloudflare.com and reload.'));
+
+  return {
+    token() {
+      if (token) return Promise.resolve(token);
+      if (broken) return Promise.reject(humanError(broken));
+      return new Promise((resolve, reject) => {
+        const waiter = { resolve, reject };
+        waiters.push(waiter);
+        setTimeout(() => {
+          if (!waiters.includes(waiter)) return;
+          waiters = waiters.filter((w) => w !== waiter);
+          reject(humanError('Still checking that you are a person. Wait a second and try again.'));
+        }, 20000);
+      });
+    },
+    // A token works once, so every attempt after the first needs a new one.
+    reset() {
+      token = '';
+      broken = '';
+      if (widget !== null && window.turnstile) window.turnstile.reset(widget);
+    },
+  };
 }
 
 // ───────────── Usernames ─────────────
@@ -283,7 +414,9 @@ export function avatar(user, size = '') {
 // ───────────── Toasts ─────────────
 
 let toastHost;
-export function toast(message, { html = false, duration = 3400 } = {}) {
+export function toast(message, { html = false, duration } = {}) {
+  // Long messages stay up long enough to read.
+  if (duration === undefined) duration = Math.min(9000, Math.max(3400, String(message).replace(/<[^>]*>/g, '').length * 55));
   if (!toastHost) {
     toastHost = document.createElement('div');
     toastHost.className = 'fx-toasts';
@@ -818,5 +951,6 @@ export function renderFooter() {
 
 export function initPage() {
   renderTopbar();
+  renderConfirmBar();
   renderFooter();
 }

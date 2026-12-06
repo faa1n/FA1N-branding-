@@ -401,6 +401,9 @@ The Two Voices Rule holds, with one extension: on platform pages Telegraf also c
 - **Empty state:** a dashed hairline box with the still orbit mark, one sentence and at most one action.
 - **Toast:** a glass pill at the bottom centre.
 - **Moderation card:** a glass panel per reported work: the tile mat at 168px, the title in Telegraf, the reasons in wells under a section rule, and three glass actions.
+- **Site numbers (admins):** the stats strip again (accounts, works, work views, appreciations) with a quiet line under each measure for this week, then the five most viewed works as numbered rows (index, a 40px thumbnail, the title in Telegraf, the view count as a measure).
+- **Confirm bar:** until the e-mail is confirmed, a slim glass bar sits under the top bar: a cream disc with the mail mark, one sentence that says what waits on confirmation, and a quiet "Send it again". It is the only standing notice on a page, and it leaves once the link is opened.
+- **Bot check:** Cloudflare Turnstile sits above the form error in sign-up forms, invisible unless Cloudflare needs a click (dark theme, full width).
 
 ### Studio integration
 The editor bundle is not touched by the platform. `public/platform/studio.js` adds three things around it, and `platform.css` styles only `fx-` classes:

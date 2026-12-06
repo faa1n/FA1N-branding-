@@ -1,6 +1,6 @@
 // The data a profile or a work page needs. Shared by the JSON API and by the HTML pages,
 // which embed it so the page paints without a second round trip.
-import { isAdmin } from './auth.js';
+import { isAdmin, isConfirmed } from './auth.js';
 import { hit } from './security.js';
 import { fail } from './util.js';
 
@@ -66,5 +66,10 @@ export function mePayload(repo, user) {
   if (!user) return null;
   const admin = isAdmin(user);
   // Admins also get the number of reported works waiting for them (shown in the account menu).
-  return { ...repo.privateUser(user), isAdmin: admin, ...(admin ? { openReports: repo.openReportCount() } : {}) };
+  return {
+    ...repo.privateUser(user),
+    emailConfirmed: isConfirmed(user),
+    isAdmin: admin,
+    ...(admin ? { openReports: repo.openReportCount() } : {}),
+  };
 }

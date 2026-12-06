@@ -3,12 +3,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { isAdmin } from './auth.js';
+import { isAdmin, isConfirmed } from './auth.js';
 import { config } from './config.js';
 import { mediaPath } from './images.js';
 import { findActiveUser, findVisibleWork, mePayload, profilePayload, workPayload } from './payloads.js';
 import { mediaHeaders } from './security.js';
-import { escapeHtml, scriptJson } from './util.js';
+import { analyticsName, analyticsTag, turnstileEnabled } from './thirdparty.js';
+import { escapeHtml, scriptJson, sha256 } from './util.js';
 
 const templates = new Map();
 
@@ -51,14 +52,28 @@ export function renderPage(req, res, file, opts = {}) {
     `<style id="fx-brand">:root{--fa1n-name:${cssString(config.siteName)};--fa1n-sign:${cssString(config.siteSign)}}</style>`,
     `<script>window.__FA1N__=${scriptJson({
       me: mePayload(req.app.locals.repo, req.user),
-      site: { name: config.siteName, sign: config.siteSign, url: config.publicUrl, signups: config.allowSignups, contact: config.contactEmail },
+      site: {
+        name: config.siteName,
+        sign: config.siteSign,
+        url: config.publicUrl,
+        signups: config.allowSignups,
+        contact: config.contactEmail,
+        confirmEmail: config.verifyEmail,
+        turnstile: turnstileEnabled() ? config.turnstile.siteKey : null,
+      },
       page: opts.page || null,
     })}</script>`,
+    // Pages whose address carries a secret token (password reset, e-mail confirmation) never load the counter.
+    opts.analytics === false ? '' : analyticsTag(),
   ]
     .filter(Boolean)
     .join('\n  ');
 
+  // <!--if:name-->…<!--/if:name--> keeps a passage only when that feature is on (the privacy page uses it).
+  const features = { analytics: Boolean(analyticsName()), turnstile: turnstileEnabled(), confirm: config.verifyEmail };
   let html = template(file)
+    .replace(/<!--if:(\w+)-->([\s\S]*?)<!--\/if:\1-->/g, (m, key, inner) => (features[key] ? inner : ''))
+    .replaceAll('{{analytics}}', () => escapeHtml(analyticsName()))
     .replaceAll('{{title}}', () => escapeHtml(title))
     .replaceAll('{{description}}', () => escapeHtml(description));
   html = html.includes('<!--fx:head-->')
@@ -119,6 +134,8 @@ export function createPages({ repo }) {
       ogType: 'profile',
       ...(cover ? shareImage(cover) : { image: data.user.avatarUrl }),
       path: `/@${user.username}`,
+      // Search engines list people once they have confirmed their e-mail.
+      noindex: !isConfirmed(user),
       page: { profile: data },
     });
   });
@@ -138,7 +155,7 @@ export function createPages({ repo }) {
       ogType: 'article',
       ...shareImage(w),
       path: `/p/${w.id}`,
-      noindex: w.visibility === 'unlisted',
+      noindex: w.visibility === 'unlisted' || (config.verifyEmail && !row.a_verified),
       page: { work: data },
     });
   });
@@ -171,12 +188,31 @@ export function createPages({ repo }) {
       const next = typeof req.query.next === 'string' && /^\/(?!\/)/.test(req.query.next) ? req.query.next : `/@${req.user.username}`;
       return res.redirect(302, next);
     }
-    renderPage(req, res, 'auth.html', { title: `${title} · ${name}`, noindex: path_ !== '/signup' && path_ !== '/signin' });
+    renderPage(req, res, 'auth.html', {
+      title: `${title} · ${name}`,
+      noindex: path_ !== '/signup' && path_ !== '/signin',
+      analytics: path_ !== '/reset-password',
+    });
   };
   pages.get('/signin', authPage('Sign in'));
   pages.get('/signup', authPage('Create your account'));
   pages.get('/forgot-password', authPage('Reset your password'));
   pages.get('/reset-password', authPage('Choose a new password'));
+
+  // The link from the confirmation e-mail. It works on any device, signed in or not.
+  pages.get('/confirm-email', (req, res) => {
+    const token = typeof req.query.token === 'string' ? req.query.token : '';
+    const user = token.length > 20 && token.length < 100 ? repo.confirmEmail(sha256(token)) : null;
+    let state = user ? 'confirmed' : 'invalid';
+    if (user && req.user?.id === user.id) req.user = user;
+    if (!user && req.user && isConfirmed(req.user)) state = 'already';
+    renderPage(req, res, 'auth.html', {
+      title: `${state === 'invalid' ? 'Link expired' : 'E-mail confirmed'} · ${name}`,
+      noindex: true,
+      analytics: false,
+      page: { confirm: { state, username: user?.username || null } },
+    });
+  });
   pages.get(['/login', '/register'], (req, res) => res.redirect(301, req.path === '/login' ? '/signin' : '/signup'));
 
   pages.get('/settings', (req, res) => {
@@ -200,12 +236,12 @@ export function createPages({ repo }) {
 
   pages.get('/robots.txt', (req, res) => {
     res.type('text/plain').send(
-      ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /settings', 'Disallow: /admin', 'Disallow: /reset-password', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
+      ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /settings', 'Disallow: /admin', 'Disallow: /reset-password', 'Disallow: /confirm-email', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
     );
   });
 
   pages.get('/sitemap.xml', (req, res) => {
-    const { users, works } = repo.sitemap();
+    const { users, works } = repo.sitemap(config.verifyEmail);
     const day = (ms) => new Date(ms).toISOString().slice(0, 10);
     const urls = [
       `<url><loc>${config.publicUrl}/</loc></url>`,

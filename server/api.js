@@ -2,11 +2,22 @@
 import express from 'express';
 import multer from 'multer';
 import { config } from './config.js';
-import { endSession, hashPassword, isAdmin, requireUser, spendPasswordTime, startSession, verifyPassword } from './auth.js';
-import { mailEnabled, sendPasswordReset } from './mail.js';
+import {
+  endSession,
+  hashPassword,
+  isAdmin,
+  isConfirmed,
+  requireConfirmed,
+  requireUser,
+  spendPasswordTime,
+  startSession,
+  verifyPassword,
+} from './auth.js';
+import { mailEnabled, sendEmailConfirmation, sendPasswordReset } from './mail.js';
 import { removeImage, sameShape, sniffImage, storeImage } from './images.js';
 import { authorOf, findActiveUser, findVisibleWork, mePayload, profilePayload, workPayload } from './payloads.js';
 import { hit, rateLimit, sameOriginGuard } from './security.js';
+import { analyticsName, turnstileEnabled, verifyHuman } from './thirdparty.js';
 import {
   checkPassword,
   checkUsername,
@@ -51,6 +62,16 @@ export function createApi({ repo }) {
   const activeUserByName = (name) => findActiveUser(repo, name);
   const visibleWork = (id) => findVisibleWork(repo, id);
 
+  // Sends a fresh confirmation link to the account's current address (when the site asks for confirmation).
+  function sendConfirmation(user) {
+    if (!config.verifyEmail || user.email_verified_at) return;
+    const token = newToken(32);
+    repo.insertConfirmation(sha256(token), user.id, user.email, Date.now() + 3 * 24 * HOUR);
+    const link = `${config.publicUrl}/confirm-email?token=${token}`;
+    // Not awaited: a slow mail server must not hold up sign-up.
+    sendEmailConfirmation(user, link).catch((err) => console.error('[mail] e-mail confirmation failed:', err.message));
+  }
+
   // ───────────── Site ─────────────
 
   api.get('/config', (req, res) => {
@@ -59,6 +80,9 @@ export function createApi({ repo }) {
       siteSign: config.siteSign,
       allowSignups: config.allowSignups,
       emailEnabled: mailEnabled(),
+      confirmEmail: config.verifyEmail,
+      turnstile: turnstileEnabled() ? config.turnstile.siteKey : null,
+      analytics: analyticsName() || null,
     });
   });
 
@@ -82,6 +106,11 @@ export function createApi({ repo }) {
     if (passwordError) fields.password = passwordError;
     if (Object.keys(fields).length) fail(400, 'invalid', 'Check the highlighted fields.', fields);
 
+    // The bot check runs after the fields are valid, so a typo does not use up the visitor's check.
+    const human = await verifyHuman(body.turnstileToken, req.ip);
+    if (human === null) fail(503, 'check_unavailable', 'We could not run the sign-up check just now. Try again in a moment.');
+    if (!human) fail(400, 'not_human', 'The check that you are a person did not pass. Try again.');
+
     if (repo.userByEmail(email)) {
       fail(409, 'email_taken', 'That e-mail already has an account.', { email: 'That e-mail already has an account. Sign in instead.' });
     }
@@ -104,7 +133,8 @@ export function createApi({ repo }) {
       throw err;
     }
     startSession(repo, res, user.id, req.get('user-agent') || '');
-    res.status(201).json({ user: meDto(user) });
+    sendConfirmation(user);
+    res.status(201).json({ user: meDto(user), emailEnabled: mailEnabled() });
   });
 
   api.post('/auth/signin', rateLimit('signin', 20, 15 * 60 * 1000), async (req, res) => {
@@ -177,6 +207,17 @@ export function createApi({ repo }) {
 
   // ───────────── My account ─────────────
 
+  // Another confirmation link, for when the first one got lost or expired.
+  api.post('/me/confirm-email', signedIn, rateLimit('confirm-mail', 6, HOUR, (req) => req.user.id), (req, res) => {
+    const me = req.user;
+    if (isConfirmed(me)) return res.json({ ok: true, confirmed: true });
+    if (repo.recentConfirmations(me.id, 15 * 60 * 1000) >= 3) {
+      fail(429, 'rate_limited', 'We just sent a few links. Check your inbox (and spam), or wait 15 minutes.');
+    }
+    sendConfirmation(me);
+    res.json({ ok: true, confirmed: false, emailEnabled: mailEnabled() });
+  });
+
   api.patch('/me/profile', signedIn, (req, res) => {
     const me = req.user;
     const body = req.body || {};
@@ -231,10 +272,13 @@ export function createApi({ repo }) {
     if (!(await verifyPassword(String(req.body?.password ?? ''), me.password_hash))) {
       fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
     }
+    if (email === me.email.toLowerCase()) return res.json({ user: meDto(me), changed: false });
     const other = repo.userByEmail(email);
     if (other && other.id !== me.id) fail(409, 'email_taken', 'That e-mail already has an account.', { email: 'That e-mail already has an account.' });
+    // The new address has to be confirmed again.
     const user = repo.setEmail(me.id, email);
-    res.json({ user: meDto(user) });
+    sendConfirmation(user);
+    res.json({ user: meDto(user), changed: true, emailEnabled: mailEnabled() });
   });
 
   api.post('/me/password', signedIn, rateLimit('password', 10, HOUR, (req) => req.user.id), async (req, res) => {
@@ -291,6 +335,7 @@ export function createApi({ repo }) {
     const me = requireUser(req);
     const user = activeUserByName(req.params.username);
     if (user.id === me.id) fail(400, 'self', 'You cannot follow yourself.');
+    if (on) requireConfirmed(me, 'Confirm your e-mail to follow people: the link is in your inbox. You can send it again from Settings.');
     if (!hit(`follow:${me.id}`, 120, HOUR).ok) fail(429, 'rate_limited', 'Slow down a little.');
     repo.setFollow(me.id, user.id, on);
     res.json({ following: on, stats: repo.stats(user.id, false) });
@@ -304,15 +349,22 @@ export function createApi({ repo }) {
     const sort = ['latest', 'top', 'following'].includes(req.query.sort) ? req.query.sort : 'latest';
     if (sort === 'following') {
       const me = requireUser(req);
-      return res.json(repo.listWorks({ sort: 'latest', followingOf: me.id, viewerId: me.id, cursor: req.query.cursor, limit: req.query.limit }));
+      return res.json(
+        repo.listWorks({ sort: 'latest', followingOf: me.id, viewerId: me.id, confirmedOnly: config.verifyEmail, cursor: req.query.cursor, limit: req.query.limit }),
+      );
     }
-    res.json(repo.listWorks({ sort, viewerId: req.user?.id, cursor: req.query.cursor, limit: req.query.limit }));
+    // Explore shows only people who confirmed their e-mail, so throwaway accounts cannot fill it.
+    res.json(repo.listWorks({ sort, viewerId: req.user?.id, confirmedOnly: config.verifyEmail, cursor: req.query.cursor, limit: req.query.limit }));
   });
 
   api.post('/works', signedIn, workUpload, (req, res) => {
     const me = req.user;
     if (repo.worksToday(me.id) >= config.limits.worksPerDay) {
       fail(429, 'rate_limited', `You can publish ${config.limits.worksPerDay} works a day. Try again tomorrow.`);
+    }
+    const unconfirmedCap = Math.min(config.limits.worksPerDay, config.limits.unconfirmedWorksPerDay);
+    if (!isConfirmed(me) && repo.worksToday(me.id) >= unconfirmedCap) {
+      fail(403, 'unconfirmed', `Confirm your e-mail to publish more than ${unconfirmedCap} works a day: the link is in your inbox.`);
     }
 
     const files = req.files || {};
@@ -397,6 +449,7 @@ export function createApi({ repo }) {
     const me = requireUser(req);
     const row = visibleWork(req.params.id);
     if (row.user_id === me.id) fail(400, 'self', 'You cannot appreciate your own work.');
+    if (on) requireConfirmed(me, 'Confirm your e-mail to appreciate works: the link is in your inbox. You can send it again from Settings.');
     if (!hit(`like:${me.id}`, 240, HOUR).ok) fail(429, 'rate_limited', 'Slow down a little.');
     const likes = repo.setLike(me.id, row.id, on);
     res.json({ liked: on, likes });
@@ -422,6 +475,11 @@ export function createApi({ repo }) {
 
   api.get('/admin/reports', adminOnly, (req, res) => {
     res.json({ items: repo.reportQueue() });
+  });
+
+  // The numbers the site keeps itself. Visitors and countries live in the analytics provider's dashboard.
+  api.get('/admin/overview', adminOnly, (req, res) => {
+    res.json({ ...repo.siteNumbers(), confirmEmail: config.verifyEmail, analytics: analyticsName() || null });
   });
 
   api.post('/admin/works/:id/resolve', adminOnly, (req, res) => {

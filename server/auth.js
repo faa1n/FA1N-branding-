@@ -93,6 +93,15 @@ export function requireUser(req) {
   return req.user;
 }
 
+// Counts as confirmed when confirmation is switched off for the whole site.
+export function isConfirmed(user) {
+  return Boolean(user && (!config.verifyEmail || user.email_verified_at));
+}
+
+export function requireConfirmed(user, message = 'Confirm your e-mail first: the link is in your inbox. You can send it again from Settings.') {
+  if (!isConfirmed(user)) fail(403, 'unconfirmed', message);
+}
+
 export function isAdmin(user) {
   return Boolean(user && (user.role === 'admin' || config.adminEmails.includes(String(user.email).toLowerCase())));
 }

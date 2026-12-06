@@ -91,6 +91,20 @@ const MIGRATIONS = [
   );
   CREATE INDEX reports_open ON reports(resolved_at, created_at DESC);
   `,
+  // 2: e-mail confirmation. Each link is for one address, so a link sent before an e-mail change
+  // cannot confirm the new one.
+  `
+  ALTER TABLE users ADD COLUMN email_verified_at INTEGER;
+
+  CREATE TABLE email_confirmations (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    email      TEXT NOT NULL COLLATE NOCASE,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX email_confirmations_user ON email_confirmations(user_id);
+  `,
 ];
 
 export function openDatabase(file = path.join(config.dataDir, 'fa1n.db')) {

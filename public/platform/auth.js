@@ -1,4 +1,4 @@
-import { $, api, busy, h, initPage, setMe, showErrors, site, siteHost, watchUsername } from './core.js';
+import { $, api, busy, getMe, h, humanCheck, initPage, page, setMe, showErrors, site, siteHost, watchUsername } from './core.js';
 
 initPage();
 
@@ -52,6 +52,7 @@ const views = {
         <input class="fx-input" type="email" name="email" autocomplete="email" autocapitalize="off" spellcheck="false" required>
         <p class="fx-error" data-error="email"></p></label>
       ${passwordField('password', 'Password', 'new-password', 'At least 8 characters.')}
+      <div class="fx-human" data-human></div>
       <p class="fx-error" data-error="form"></p>
       <button class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" type="submit">Create account</button>
       <p class="fx-fine">By creating an account you agree to the <a class="fx-link" href="/terms">terms</a>, and to publish only work made from images you have the right to use. See how we treat your data in the <a class="fx-link" href="/privacy">privacy notice</a>.</p>
@@ -71,6 +72,30 @@ const views = {
     </form>
     <p class="fx-auth__alt">Remembered it? <a class="fx-link" href="/signin">Sign in</a></p>`,
 
+  // Where the link in the confirmation e-mail lands. The server has already checked the token.
+  'confirm-email': () => {
+    const state = page?.confirm?.state || 'invalid';
+    const me = getMe();
+    if (state === 'invalid') {
+      return h`
+        <p class="fx-eyebrow">${site.name} account</p>
+        <h1>This link did not work.</h1>
+        <p>It has expired, or it was already used, or the account now has another e-mail address. ${me
+          ? 'Send a fresh link from Settings.'
+          : 'Sign in, then send a fresh link from Settings.'}</p>
+        <a class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" href="${me ? '/settings#email' : '/signin?next=%2Fsettings%23email'}">${me ? 'Open Settings' : 'Sign in'}</a>`;
+    }
+    const username = page.confirm.username || me?.username;
+    return h`
+      <p class="fx-eyebrow">${site.name} account</p>
+      <h1>${state === 'already' ? 'Already confirmed.' : 'E-mail confirmed.'}</h1>
+      <p>Your works now show in Explore, and you can appreciate and follow other people.</p>
+      ${username
+        ? h`<a class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" href="/@${username}">Go to your profile</a>`
+        : h`<a class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" href="/signin">Sign in</a>`}
+      <p class="fx-auth__alt"><a class="fx-link" href="/">Open the Studio</a></p>`;
+  },
+
   'reset-password': () => h`
     <p class="fx-eyebrow">${site.name} account</p>
     <h1>Choose a new password.</h1>
@@ -83,7 +108,10 @@ const views = {
 };
 
 panel.innerHTML = String((views[mode] || views.signin)());
+// The token has done its job; keep it out of the address bar and the history.
+if (mode === 'confirm-email') history.replaceState(null, '', '/confirm-email');
 const form = $('form', panel);
+const human = mode === 'signup' && form ? humanCheck($('[data-human]', form)) : null;
 
 panel.querySelectorAll('[data-reveal]').forEach((btn) => {
   btn.addEventListener('click', () => {
@@ -100,7 +128,7 @@ const go = (user) => {
 };
 
 // Sign-up: suggest a username from the name, and say at once whether it is free.
-if (mode === 'signup') {
+if (mode === 'signup' && form) {
   watchUsername({
     input: form.username,
     ok: $('[data-username-ok]', form),
@@ -109,7 +137,7 @@ if (mode === 'signup') {
   });
 }
 
-form.addEventListener('submit', async (e) => {
+form?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const submit = $('[type="submit"]', form);
   showErrors(form, null);
@@ -121,6 +149,7 @@ form.addEventListener('submit', async (e) => {
         username: form.username.value,
         email: form.email.value,
         password: form.password.value,
+        turnstileToken: human ? await human.token() : undefined,
       });
       setMe(user);
       go(user);
@@ -144,5 +173,6 @@ form.addEventListener('submit', async (e) => {
   } catch (err) {
     busy(submit, false);
     showErrors(form, err);
+    human?.reset();
   }
 });

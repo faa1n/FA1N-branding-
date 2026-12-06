@@ -10,8 +10,10 @@ import {
   icon,
   initPage,
   loadImage,
+  needsConfirmation,
   onMe,
   openSheet,
+  resendConfirmation,
   scaled,
   setMe,
   showErrors,
@@ -88,7 +90,8 @@ function render(user) {
 
         <section class="fx-panel" id="email" aria-labelledby="email-title">
           <h2 id="email-title">E-mail</h2>
-          <p>Where password-reset links go. It is never shown on your profile.</p>
+          <p>Where confirmation and password-reset links go. It is never shown on your profile.</p>
+          <div data-email-status></div>
           <form class="fx-form" data-form="email" novalidate>
             <div class="fx-cols">
               <label class="fx-field"><span class="fx-label">E-mail</span>
@@ -358,7 +361,28 @@ async function cropAvatar(file) {
 
 // ───────────── E-mail and password ─────────────
 
+// Says whether the address is confirmed, with a way to send the link again.
+function paintEmailStatus() {
+  const slot = $('[data-email-status]', root);
+  const me = getMe();
+  if (!slot || !me) return;
+  if (!site.confirmEmail) {
+    slot.innerHTML = '';
+    return;
+  }
+  slot.innerHTML = String(
+    needsConfirmation(me)
+      ? h`<div class="fx-notice fx-email-status"><p><strong>Not confirmed yet.</strong> We sent a link to <b>${me.email}</b>. Until you open it, your works stay out of Explore and you cannot appreciate or follow.</p>
+          <button class="fx-btn fx-btn--sm" type="button" data-resend>${icon.mail()}Send it again</button></div>`
+      : h`<p class="fx-ok fx-email-status">${icon.check()}Confirmed.</p>`,
+  );
+  const resend = $('[data-resend]', slot);
+  if (resend) resend.addEventListener('click', () => resendConfirmation(resend));
+}
+
 function wireEmail() {
+  paintEmailStatus();
+  onMe(paintEmailStatus);
   const form = $('[data-form="email"]', root);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -366,11 +390,13 @@ function wireEmail() {
     showErrors(form, null);
     busy(submit, true);
     try {
-      const { user } = await api('PATCH', '/me/email', { email: form.email.value, password: form.password.value });
-      setMe(user);
+      const res = await api('PATCH', '/me/email', { email: form.email.value, password: form.password.value });
+      setMe(res.user);
       form.password.value = '';
-      form.email.value = user.email;
-      toast('E-mail changed.');
+      form.email.value = res.user.email;
+      if (!res.changed) toast('That is already your e-mail.');
+      else if (needsConfirmation(res.user)) toast(`E-mail changed. Open the link we sent to ${res.user.email} to confirm it.`, { duration: 6000 });
+      else toast('E-mail changed.');
     } catch (err) {
       showErrors(form, err);
     } finally {

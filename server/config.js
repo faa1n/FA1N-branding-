@@ -75,6 +75,24 @@ export const config = {
     from: env.MAIL_FROM || '',
   },
 
+  // New accounts confirm their e-mail by link. Until they do, their works stay out of Explore and search
+  // engines, and they cannot appreciate or follow. On by default wherever e-mail can be sent, and while
+  // developing (the link is printed in the terminal). Online without SMTP it is off, or nobody could confirm.
+  verifyEmail: bool(env.VERIFY_EMAIL, Boolean(env.SMTP_HOST && env.MAIL_FROM) || !isProd),
+
+  // Cloudflare Turnstile on sign-up: a bot check without puzzles. Off until both keys are set.
+  turnstile: {
+    siteKey: env.TURNSTILE_SITE_KEY || '',
+    secretKey: env.TURNSTILE_SECRET_KEY || '',
+  },
+
+  // Visitor counts without cookies: Cloudflare Web Analytics (free) or Plausible. Off until one is set.
+  analytics: {
+    cloudflareToken: env.CF_ANALYTICS_TOKEN || '',
+    plausibleDomain: env.PLAUSIBLE_DOMAIN || '',
+    plausibleScript: env.PLAUSIBLE_SCRIPT || 'https://plausible.io/js/script.js',
+  },
+
   limits: {
     originalBytes: 40 * 1024 * 1024,
     displayBytes: 10 * 1024 * 1024,
@@ -82,9 +100,16 @@ export const config = {
     avatarBytes: 4 * 1024 * 1024,
     maxSide: 10000,
     worksPerDay: Number(env.WORKS_PER_DAY || 60),
+    // Until the e-mail is confirmed, an account can publish only a few works a day.
+    unconfirmedWorksPerDay: 6,
   },
 };
 
 if (isProd && publicUrl.startsWith('http://localhost')) {
   console.warn('[config] PUBLIC_URL is not set. Set it to your real address, e.g. https://fa1n.studio');
+}
+if (isProd && !(config.smtp.host && config.smtp.from)) {
+  console.warn(
+    `[config] E-mail (SMTP_*) is not set: password-reset links only appear in this log${config.verifyEmail ? ', and so do e-mail confirmation links' : ', and new accounts are not asked to confirm their e-mail'}.`,
+  );
 }

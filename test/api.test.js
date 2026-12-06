@@ -9,11 +9,13 @@ import { client, makePng, tempDataDir, workForm } from './helpers.js';
 const dataDir = tempDataDir();
 process.env.DATA_DIR = dataDir;
 process.env.NODE_ENV = 'test';
-process.env.ADMIN_EMAILS = 'admin@example.com, chief@example.com';
+process.env.ADMIN_EMAILS = 'admin@example.com, chief@example.com, boss@example.com';
 
 const { createApp } = await import('../server/app.js');
 const { openDatabase } = await import('../server/db.js');
 const { resetRateLimits } = await import('../server/security.js');
+const { config } = await import('../server/config.js');
+const { outbox } = await import('../server/mail.js');
 
 let server;
 let base;
@@ -36,12 +38,21 @@ after(() => {
 
 beforeEach(() => resetRateLimits());
 
-async function signup(c, username, extra = {}) {
+// Signs up and (unless told otherwise) marks the e-mail confirmed, as if the link had been opened.
+async function signup(c, username, { confirm = true, ...extra } = {}) {
   const res = await c.post('/api/auth/signup', {
     json: { email: `${username}@example.com`, username, displayName: username.toUpperCase(), password: 'correct horse battery', ...extra },
   });
   assert.equal(res.status, 201, JSON.stringify(res.data));
+  if (confirm) db.prepare('UPDATE users SET email_verified_at = ? WHERE username = ?').run(Date.now(), username);
   return res.data.user;
+}
+
+// The newest link sent to an address while SMTP is off.
+function lastLink(to, path) {
+  const mail = outbox.findLast((m) => m.to === to && m.link.includes(path));
+  assert.ok(mail, `a ${path} link was sent to ${to}`);
+  return mail.link;
 }
 
 describe('accounts', () => {
@@ -123,21 +134,13 @@ describe('accounts', () => {
   test('password reset by e-mail link', async () => {
     const c = client(base);
     await signup(c, 'forgetful');
-    const logged = [];
-    const original = console.log;
-    console.log = (...args) => logged.push(args.join(' '));
-    try {
-      const res = await c.post('/api/auth/forgot', { json: { email: 'forgetful@example.com' } });
-      assert.equal(res.status, 200);
-      const unknown = await c.post('/api/auth/forgot', { json: { email: 'nobody@example.com' } });
-      assert.equal(unknown.status, 200, 'unknown addresses get the same answer');
-      await new Promise((r) => setTimeout(r, 50));
-    } finally {
-      console.log = original;
-    }
-    const line = logged.find((l) => l.includes('/reset-password?token='));
-    assert.ok(line, 'reset link printed when SMTP is off');
-    const token = line.match(/token=([\w-]+)/)[1];
+    const res = await c.post('/api/auth/forgot', { json: { email: 'forgetful@example.com' } });
+    assert.equal(res.status, 200);
+    const unknown = await c.post('/api/auth/forgot', { json: { email: 'nobody@example.com' } });
+    assert.equal(unknown.status, 200, 'unknown addresses get the same answer');
+    await new Promise((r) => setTimeout(r, 50));
+    assert.ok(!outbox.some((m) => m.to === 'nobody@example.com'), 'no mail for addresses without an account');
+    const token = new URL(lastLink('forgetful@example.com', '/reset-password?token=')).searchParams.get('token');
 
     const weak = await c.post('/api/auth/reset', { json: { token, password: 'short' } });
     assert.equal(weak.status, 400);
@@ -435,5 +438,144 @@ describe('pages', () => {
 
     const headers = (await client(base).get('/', { raw: true, origin: false })).headers;
     assert.match(headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  });
+});
+
+describe('e-mail confirmation, the sign-up check and visitor counts', () => {
+  const page = async (url, c = client(base)) => (await c.get(url, { raw: true, origin: false })).text();
+  const pathOf = (link) => {
+    const u = new URL(link);
+    return u.pathname + u.search;
+  };
+  const explore = async () => (await client(base).get('/api/explore?limit=60')).data.works.map((w) => w.id);
+
+  test('a new account confirms its e-mail before it reaches Explore, appreciates or follows', async () => {
+    const host = client(base);
+    await signup(host, 'host');
+    const theirs = (await host.post('/api/works', { form: workForm({ title: 'Host work' }) })).data.work;
+
+    const fresh = client(base);
+    const user = await signup(fresh, 'newcomer', { confirm: false });
+    assert.equal(user.emailConfirmed, false);
+    const mine = (await fresh.post('/api/works', { form: workForm({ title: 'Not in Explore yet' }) })).data.work;
+
+    assert.ok(!(await explore()).includes(mine.id), 'unconfirmed work stays out of Explore');
+    assert.ok((await client(base).get('/api/users/newcomer/works')).data.works.some((w) => w.id === mine.id), 'but it is on the profile');
+    const like = await fresh.post(`/api/works/${theirs.id}/like`);
+    assert.equal(like.status, 403);
+    assert.equal(like.data.error.code, 'unconfirmed');
+    assert.equal((await fresh.post('/api/users/host/follow')).status, 403);
+    assert.match(await page('/@newcomer'), /<meta name="robots" content="noindex">/, 'search engines wait too');
+    assert.match(await page(`/p/${mine.id}`), /<meta name="robots" content="noindex">/);
+    assert.doesNotMatch(await page('/sitemap.xml'), /\/@newcomer/);
+
+    // The link from the e-mail, opened on another device.
+    const link = pathOf(lastLink('newcomer@example.com', '/confirm-email?token='));
+    assert.match(await page(link), /"state":"confirmed"/);
+    assert.match(await page(link), /"state":"invalid"/, 'a link works once');
+    assert.equal((await fresh.get('/api/auth/me')).data.user.emailConfirmed, true);
+    assert.ok((await explore()).includes(mine.id));
+    assert.equal((await fresh.post(`/api/works/${theirs.id}/like`)).status, 200);
+    assert.equal((await fresh.post('/api/me/confirm-email')).data.confirmed, true, 'nothing to resend once confirmed');
+    assert.match(await page('/sitemap.xml'), /\/@newcomer/);
+  });
+
+  test('a new address is confirmed again, and links for an old address stop working', async () => {
+    const c = client(base);
+    await signup(c, 'mover');
+    const password = 'correct horse battery';
+    const moved = await c.patch('/api/me/email', { json: { email: 'mover2@example.com', password } });
+    assert.equal(moved.data.changed, true);
+    assert.equal(moved.data.user.emailConfirmed, false);
+    const same = await c.patch('/api/me/email', { json: { email: 'MOVER2@example.com', password } });
+    assert.equal(same.data.changed, false, 'the same address is not a change');
+
+    assert.equal((await c.post('/api/me/confirm-email')).data.confirmed, false);
+    const stale = pathOf(lastLink('mover2@example.com', '/confirm-email?token='));
+    await c.patch('/api/me/email', { json: { email: 'mover3@example.com', password } });
+    assert.match(await page(stale, c), /"state":"invalid"/, 'a link for the previous address does not confirm the new one');
+    assert.match(await page(pathOf(lastLink('mover3@example.com', '/confirm-email?token=')), c), /"state":"confirmed"/);
+    assert.equal((await c.get('/api/auth/me')).data.user.emailConfirmed, true);
+  });
+
+  test('until the e-mail is confirmed, an account publishes a few works a day', async () => {
+    const c = client(base);
+    await signup(c, 'eager', { confirm: false });
+    const cap = config.limits.unconfirmedWorksPerDay;
+    for (let i = 0; i < cap; i += 1) {
+      assert.equal((await c.post('/api/works', { form: workForm({ w: 80, h: 100 }) })).status, 201);
+    }
+    const over = await c.post('/api/works', { form: workForm({ w: 80, h: 100 }) });
+    assert.equal(over.status, 403);
+    assert.equal(over.data.error.code, 'unconfirmed');
+  });
+
+  test('with Turnstile keys set, sign-up needs a passing check', async () => {
+    const realFetch = globalThis.fetch;
+    const asked = [];
+    globalThis.fetch = async (url, opts) => {
+      if (String(url).startsWith('https://challenges.cloudflare.com/')) {
+        const form = new URLSearchParams(opts.body);
+        asked.push(Object.fromEntries(form));
+        if (form.get('response') === 'down') throw new Error('network down');
+        return Response.json({ success: form.get('response') === 'good', action: 'signup', hostname: 'localhost' });
+      }
+      return realFetch(url, opts);
+    };
+    config.turnstile.siteKey = 'site-key-for-tests';
+    config.turnstile.secretKey = 'secret-for-tests';
+    try {
+      const body = (username, turnstileToken) => ({
+        json: { email: `${username}@example.com`, username, displayName: 'Maybe a bot', password: 'correct horse battery', turnstileToken },
+      });
+      const none = await client(base).post('/api/auth/signup', body('nocheck'));
+      assert.equal(none.status, 400);
+      assert.equal(none.data.error.code, 'not_human');
+      assert.equal((await client(base).post('/api/auth/signup', body('badcheck', 'bad'))).status, 400);
+      const down = await client(base).post('/api/auth/signup', body('downcheck', 'down'));
+      assert.equal(down.status, 503);
+      assert.match(down.data.error.message, /sign-up check/, 'says what went wrong, not a generic error');
+      assert.equal((await client(base).post('/api/auth/signup', body('person', 'good'))).status, 201);
+      assert.equal(asked.at(-1).secret, 'secret-for-tests');
+
+      const signupPage = await client(base).get('/signup', { raw: true, origin: false });
+      assert.match(signupPage.headers.get('content-security-policy'), /frame-src 'self' https:\/\/challenges\.cloudflare\.com/);
+      assert.match(await signupPage.text(), /"turnstile":"site-key-for-tests"/);
+      assert.match(await page('/privacy'), /The sign-up check/);
+    } finally {
+      globalThis.fetch = realFetch;
+      config.turnstile.siteKey = '';
+      config.turnstile.secretKey = '';
+    }
+    assert.doesNotMatch((await client(base).get('/signup', { raw: true, origin: false })).headers.get('content-security-policy'), /challenges/);
+  });
+
+  test('visitor counting is off until set, never runs on pages with secret links, and admins see the site numbers', async () => {
+    assert.doesNotMatch(await page('/'), /cloudflareinsights/);
+    assert.doesNotMatch(await page('/privacy'), /Counting visits/);
+    config.analytics.cloudflareToken = 'cf-token-for-tests';
+    try {
+      const home = await client(base).get('/', { raw: true, origin: false });
+      assert.match(await home.text(), /static\.cloudflareinsights\.com\/beacon\.min\.js/);
+      assert.match(home.headers.get('content-security-policy'), /connect-src 'self' https:\/\/cloudflareinsights\.com/);
+      assert.doesNotMatch(await page('/reset-password?token=secret'), /cloudflareinsights/);
+      assert.doesNotMatch(await page('/confirm-email?token=secret'), /cloudflareinsights/);
+      assert.match(await page('/privacy'), /We count visits with Cloudflare Web Analytics/);
+
+      const admin = client(base);
+      await signup(admin, 'overseer', { email: 'boss@example.com' });
+      const overview = await admin.get('/api/admin/overview');
+      assert.equal(overview.status, 200);
+      assert.ok(overview.data.numbers.accounts >= 1);
+      assert.ok(overview.data.numbers.confirmed >= 1);
+      assert.equal(overview.data.analytics, 'Cloudflare Web Analytics');
+      assert.ok(Array.isArray(overview.data.mostViewed));
+      assert.equal((await client(base).get('/api/admin/overview')).status, 401);
+      const someone = client(base);
+      await signup(someone, 'someone');
+      assert.equal((await someone.get('/api/admin/overview')).status, 403);
+    } finally {
+      config.analytics.cloudflareToken = '';
+    }
   });
 });

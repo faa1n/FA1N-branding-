@@ -3,6 +3,7 @@ import { createApp } from './app.js';
 import { config } from './config.js';
 import { openDatabase } from './db.js';
 import { mailEnabled } from './mail.js';
+import { analyticsName, turnstileEnabled } from './thirdparty.js';
 
 // The database and every upload live in the data folder; say so plainly if it cannot be written.
 try {
@@ -22,7 +23,10 @@ const server = app.listen(config.port, config.host, () => {
   console.log(`  ➜ Local:   http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
   console.log(`  ➜ Public:  ${config.publicUrl}`);
   console.log(`  ➜ Data:    ${config.dataDir}`);
-  console.log(`  ➜ E-mail:  ${mailEnabled() ? 'SMTP' : 'off (reset links are printed here)'}\n`);
+  console.log(`  ➜ E-mail:  ${mailEnabled() ? 'SMTP' : 'off (links are printed here)'}`);
+  console.log(`  ➜ Confirm: ${config.verifyEmail ? 'new accounts confirm their e-mail' : 'off'}`);
+  console.log(`  ➜ Bots:    ${turnstileEnabled() ? 'Turnstile on sign-up' : 'Turnstile off'}`);
+  console.log(`  ➜ Visits:  ${analyticsName() || 'not counted'}\n`);
 });
 
 function shutdown(signal) {

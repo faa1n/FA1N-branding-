@@ -193,7 +193,7 @@
   75% { transform: translate3d(3%, 6%, 0) scale(1.1); opacity: 0.8; }
 }
 
-.fx-page > header,
+.fx-page > header:not(.fx-topbar),
 .fx-page > main,
 .fx-page > footer {
   position: relative;
@@ -2731,6 +2731,189 @@ button.fx-link {
   font-size: 10.5px;
 }
 
+/* Admins: the site's own numbers above the reports */
+.fx-mod__site {
+  display: grid;
+  gap: 0;
+  margin-bottom: 64px;
+}
+
+.fx-mod__numbers {
+  margin: 0 0 40px;
+}
+
+.fx-mod__site .fx-mod__head {
+  margin-bottom: 32px;
+}
+
+.fx-mod__numbers > div {
+  align-content: start;
+}
+
+.fx-mod__numbers small {
+  order: 3;
+  color: var(--fx-text-3);
+  font: 400 12px/1.4 var(--fx-font-ui);
+}
+
+.fx-mod__top {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 24px;
+  padding: 0;
+  list-style: none;
+  counter-reset: top;
+}
+
+.fx-mod__top li {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 12px 8px 0;
+  border-bottom: 1px solid var(--fx-hair);
+  counter-increment: top;
+}
+
+.fx-mod__top li::before {
+  content: counter(top, decimal-leading-zero);
+  flex: none;
+  width: 22px;
+  color: var(--fx-text-3);
+  font: 700 11px/1 var(--fx-font-brand);
+  letter-spacing: 0.04em;
+}
+
+.fx-mod__top a {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.fx-mod__top img {
+  flex: none;
+  width: 40px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 3px;
+  background: var(--fx-charcoal);
+  box-shadow: 0 0 0 1px var(--fx-hair-2);
+}
+
+.fx-mod__top span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fx-mod__top b {
+  overflow: hidden;
+  color: var(--fx-cream);
+  font: 400 15px/1.2 var(--fx-font-brand);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fx-mod__top a:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.fx-mod__top small {
+  color: var(--fx-text-3);
+  font: 400 12px/1 var(--fx-font-ui);
+}
+
+.fx-mod__top .fx-measure {
+  color: var(--fx-cream-2);
+}
+
+/* Until the e-mail is confirmed: a slim bar under the top bar */
+.fx-confirm {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 14px 0 0;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--fx-hair-2);
+  border-radius: 14px;
+  background: var(--fx-glass), var(--fx-glass-fill);
+  box-shadow: inset 0 1px 0 var(--fx-glass-edge-hi);
+  animation: fxRise 0.5s var(--fx-spring) both;
+}
+
+.fx-confirm__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--fx-cream);
+  color: var(--fx-black);
+}
+
+.fx-confirm__mark svg {
+  width: 16px;
+  height: 16px;
+}
+
+.fx-confirm p {
+  flex: 1;
+  margin: 0;
+  color: var(--fx-text-2);
+  font: 400 13px/1.5 var(--fx-font-ui);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+}
+
+.fx-confirm strong,
+.fx-confirm b {
+  color: var(--fx-cream);
+  font-weight: 600;
+}
+
+.fx-confirm .fx-btn {
+  flex: none;
+}
+
+/* Settings: whether the address is confirmed */
+.fx-email-status {
+  margin: 0 0 18px;
+}
+
+div.fx-email-status {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+div.fx-email-status p {
+  flex: 1;
+  margin: 0;
+}
+
+.fx-email-status svg {
+  width: 14px;
+  height: 14px;
+}
+
+p.fx-email-status::before {
+  display: none;
+}
+
+/* Turnstile stays invisible unless Cloudflare needs a click */
+.fx-human:empty {
+  display: none;
+}
+
+.fx-human iframe {
+  max-width: 100%;
+}
+
 /* ───────────── Phones and tablets ───────────── */
 
 @media (max-width: 1100px) {
@@ -2952,6 +3135,19 @@ button.fx-link {
 }
 
 @media (max-width: 640px) {
+  .fx-confirm,
+  div.fx-email-status {
+    flex-wrap: wrap;
+  }
+
+  .fx-confirm p {
+    flex-basis: calc(100% - 46px);
+  }
+
+  .fx-confirm .fx-btn {
+    margin-left: 46px;
+  }
+
   .fx-mod {
     gap: 22px;
     padding-top: 32px;

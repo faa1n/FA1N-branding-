@@ -14,9 +14,9 @@ The Studio is the original poster editor, kept exactly as it was. Around it sits
 | `/@username` | **Profile**: portrait, name, bio, location, website, a featured work, counts, every work in a grid, Follow. |
 | `/p/<id>` | **Work**: the poster in its frame, title and caption, Appreciate, Share, download of the full-size PNG. Authors edit, feature or delete; others can report. |
 | `/explore` | **Explore**: Latest, Most appreciated, and Following. |
-| `/signup`, `/signin`, `/forgot-password` | Accounts. Password reset is by e-mail. |
+| `/signup`, `/signin`, `/forgot-password` | Accounts. Password reset is by e-mail. New accounts confirm their e-mail by link (`/confirm-email`). |
 | `/settings` | Profile (portrait with crop, name, username, bio, location, website), e-mail, password, delete account. |
-| `/admin` | **Moderation**, for admins only: reported works with the reasons; keep, remove, or suspend the author. |
+| `/admin` | **Moderation**, for admins only: the site's numbers (accounts, works, views, appreciations, most viewed), then reported works with the reasons; keep, remove, or suspend the author. |
 | `/terms`, `/privacy` | Starting texts for the rules and the privacy notice. Read them before launch. |
 
 Link previews (Open Graph) show the poster for works and profiles. There is also `/sitemap.xml`, `robots.txt` and `/healthz` for uptime checks.
@@ -35,7 +35,7 @@ npm run dev
 
 Open <http://localhost:3000>. The database and uploaded images are kept in `data/`, created on first run.
 
-Without e-mail settings, password-reset links are printed in the terminal instead of being sent.
+Without e-mail settings, confirmation and password-reset links are printed in the terminal instead of being sent.
 
 Run the tests with `npm test`.
 
@@ -53,7 +53,11 @@ Copy `.env.example` to `.env` and fill in what you need. Locally, nothing is req
 | `DATA_DIR` | Where the database and images live (default `data`). Must be on persistent storage online. |
 | `TRUST_PROXY` | Number of proxies in front of the app. `1` for Caddy, Railway or Render. |
 | `WORKS_PER_DAY` | How many works one account can publish per day (default 60). |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Any SMTP provider, for password-reset e-mails. Port 465 uses TLS automatically. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Any SMTP provider, for confirmation and password-reset e-mails. Port 465 uses TLS automatically. |
+| `VERIFY_EMAIL` | New accounts confirm their e-mail. Defaults to on when SMTP is set (and while developing), off otherwise. |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile, a bot check on sign-up that is usually invisible. Off while empty. |
+| `CF_ANALYTICS_TOKEN` | Cloudflare Web Analytics token: cookie-free visitor counts. |
+| `PLAUSIBLE_DOMAIN`, `PLAUSIBLE_SCRIPT` | Plausible instead of Cloudflare (the script only for self-hosted Plausible). |
 | `DOMAIN` | Only for `docker-compose.yml`: the bare domain Caddy serves. |
 
 `NODE_ENV=production` listens on all interfaces and trusts one proxy by default. `PORT` defaults to 3000.
@@ -88,6 +92,18 @@ npm run make-admin -- you@example.com
 ```
 
 Admins see **Moderation** in the account menu, with a dot on their portrait while reports wait. A suspended account is signed out everywhere, cannot sign in, and its profile and works are hidden until an admin restores it. Nothing is deleted by suspending.
+
+## Keeping out bots and spam
+
+- **E-mail confirmation.** After signing up, people get a link by e-mail. Until they open it, their works are on their own profile but not in Explore, the sitemap or search engines; they cannot appreciate or follow; and they can publish only 6 works a day. A bar on every page, the Publish sheet and Settings say so, with a button to send the link again. Changing the e-mail asks for confirmation again.
+- **Turnstile on sign-up.** With the two keys set, the sign-up forms (the page and the Publish sheet) run Cloudflare's check. Most people never see it; when Cloudflare is unsure it asks for one click.
+- Sign-in, sign-up, password resets, confirmation links, uploads and reports are rate limited.
+
+## Visitor counts
+
+Set `CF_ANALYTICS_TOKEN` (or `PLAUSIBLE_DOMAIN`) and every page loads that counter: no cookies, no cross-site tracking, and the privacy page says so by itself. Pages whose address carries a secret link (password reset, e-mail confirmation) never load it. The Content Security Policy opens only for the service that is switched on.
+
+The site also keeps its own numbers, shown to admins at the top of `/admin`.
 
 ## Backups
 
@@ -134,7 +150,7 @@ _archive/            files from the first version, kept for reference
 
 ## Security, briefly
 
-Passwords are hashed with scrypt. Sessions are random tokens, stored hashed, in an HTTP-only, SameSite cookie (`__Host-` and Secure over HTTPS). Every write checks the request's origin and a custom header. Sign-in, sign-up, reset, uploads and reports are rate limited. Pages send a strict Content Security Policy; uploaded images are served with their own sandboxed policy.
+Passwords are hashed with scrypt. Sessions, password-reset and confirmation links are random tokens, stored hashed, in an HTTP-only, SameSite cookie (`__Host-` and Secure over HTTPS). Every write checks the request's origin and a custom header. Sign-in, sign-up, reset, uploads and reports are rate limited. Pages send a strict Content Security Policy; uploaded images are served with their own sandboxed policy.
 
 ## Credits
 

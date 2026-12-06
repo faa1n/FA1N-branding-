@@ -1,10 +1,14 @@
-// Outgoing e-mail (password resets). With SMTP_* set it sends real mail; without it, the message
-// is printed in the server log so the flow still works while developing.
+// Outgoing e-mail (confirming an address, password resets). With SMTP_* set it sends real mail; without it,
+// the link is printed in the server log so the flow still works while developing. Under tests the messages
+// are kept in `outbox` instead.
 import nodemailer from 'nodemailer';
 import { config } from './config.js';
 import { escapeHtml } from './util.js';
 
 let transport = null;
+
+// Messages that were not sent because SMTP is off, newest last. Only filled while testing.
+export const outbox = [];
 
 export const mailEnabled = () => Boolean(config.smtp.host && config.smtp.from);
 
@@ -40,22 +44,45 @@ function layout({ title, intro, actionLabel, actionUrl, outro }) {
 </body></html>`;
 }
 
-export async function sendPasswordReset(user, link) {
-  const subject = `Reset your ${config.siteName} password`;
-  const intro = `Hi ${user.display_name}, someone asked to reset the password for @${user.username}. If it was you, choose a new password with the button below. The link works for one hour.`;
-  const outro = 'If you did not ask for this, you can ignore this e-mail. Your password stays the same.';
+async function deliver({ to, subject, title, intro, actionLabel, link, outro, logLabel }) {
   const text = `${subject}\n\n${intro}\n\n${link}\n\n${outro}\n`;
-
   if (!mailEnabled()) {
-    console.log(`\n[mail] SMTP is not configured. Password reset link for ${user.email}:\n${link}\n`);
+    if (process.env.NODE_ENV === 'test') outbox.push({ to, subject, link });
+    else console.log(`\n[mail] SMTP is not configured. ${logLabel} for ${to}:\n${link}\n`);
     return { delivered: false };
   }
   await getTransport().sendMail({
     from: config.smtp.from,
-    to: user.email,
+    to,
     subject,
     text,
-    html: layout({ title: 'Reset your password', intro, actionLabel: 'Choose a new password', actionUrl: link, outro }),
+    html: layout({ title, intro, actionLabel, actionUrl: link, outro }),
   });
   return { delivered: true };
+}
+
+export function sendPasswordReset(user, link) {
+  return deliver({
+    to: user.email,
+    subject: `Reset your ${config.siteName} password`,
+    title: 'Reset your password',
+    intro: `Hi ${user.display_name}, someone asked to reset the password for @${user.username}. If it was you, choose a new password with the button below. The link works for one hour.`,
+    actionLabel: 'Choose a new password',
+    link,
+    outro: 'If you did not ask for this, you can ignore this e-mail. Your password stays the same.',
+    logLabel: 'Password reset link',
+  });
+}
+
+export function sendEmailConfirmation(user, link) {
+  return deliver({
+    to: user.email,
+    subject: `Confirm your e-mail for ${config.siteName}`,
+    title: 'Confirm your e-mail',
+    intro: `Hi ${user.display_name}, confirm that this address belongs to @${user.username}. Once you do, your works show in Explore and you can appreciate and follow. The link works for three days.`,
+    actionLabel: 'Confirm my e-mail',
+    link,
+    outro: `If you did not make an account on ${config.siteName}, ignore this e-mail and nothing happens.`,
+    logLabel: 'E-mail confirmation link',
+  });
 }

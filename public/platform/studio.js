@@ -13,9 +13,12 @@ import {
   encodeCompact,
   getMe,
   h,
+  humanCheck,
   icon,
+  needsConfirmation,
   onMe,
   openSheet,
+  resendConfirmation,
   scaled,
   setMe,
   showErrors,
@@ -177,6 +180,7 @@ function authForm(mode) {
           <input class="fx-input" type="password" name="password" autocomplete="new-password" minlength="8" required>
           <span class="fx-hint">At least 8 characters.</span>
           <p class="fx-error" data-error="password"></p></label>
+        <div class="fx-human" data-human></div>
         <p class="fx-error" data-error="form"></p>
         <button class="fx-btn fx-btn--primary fx-btn--block" type="submit">Create account</button>
         <p class="fx-fine">By creating an account you agree to the <a class="fx-link" href="/terms" target="_blank" rel="noopener">terms</a> and the <a class="fx-link" href="/privacy" target="_blank" rel="noopener">privacy notice</a>.</p>
@@ -224,6 +228,7 @@ function mountAuth(slot, { mode = site.signups ? 'signup' : 'signin', title, lea
     });
 
     const form = $('form', slot);
+    const human = mode === 'signup' ? humanCheck($('[data-human]', form)) : null;
     if (mode === 'signup') {
       watchUsername({ input: form.username, ok: $('[data-username-ok]', form), err: $('[data-error="username"]', form), nameInput: form.displayName });
     }
@@ -240,6 +245,7 @@ function mountAuth(slot, { mode = site.signups ? 'signup' : 'signin', title, lea
                 username: form.username.value,
                 email: form.email.value,
                 password: form.password.value,
+                turnstileToken: human ? await human.token() : undefined,
               })
             : await api('POST', '/auth/signin', { login: form.login.value, password: form.password.value });
         setMe(user);
@@ -247,6 +253,7 @@ function mountAuth(slot, { mode = site.signups ? 'signup' : 'signin', title, lea
       } catch (err) {
         busy(submit, false);
         showErrors(form, err);
+        human?.reset();
       }
     });
   };
@@ -260,7 +267,12 @@ function openAuthSheet() {
     lead: 'Your poster stays right here while you do this.',
     onDone: (user, mode) => {
       sheet.close();
-      toast(mode === 'signup' ? `Welcome, ${user.displayName}. Publish puts this poster on your profile.` : `Signed in as @${user.username}.`, { duration: 5000 });
+      toast(
+        mode === 'signup'
+          ? `Welcome, ${user.displayName}. Publish puts this poster on your profile.${needsConfirmation(user) ? ' We also sent you a link to confirm your e-mail.' : ''}`
+          : `Signed in as @${user.username}.`,
+        { duration: 6000 },
+      );
     },
   });
 }
@@ -355,7 +367,7 @@ function publishForm(body, sheet, shot) {
           <button type="button" data-vis="public" aria-pressed="true">Public</button>
           <button type="button" data-vis="unlisted" aria-pressed="false">Unlisted</button>
         </div>
-        <span class="fx-hint" data-vis-hint>On your profile and in Explore, for anyone.</span>
+        <span class="fx-hint" data-vis-hint>${publicHint()}</span>
       </div>
       <label class="fx-check"><input type="checkbox" name="pin" ${me.pinnedWorkId ? '' : 'checked'}>
         <span><strong>Feature it on my profile</strong>Shown large at the top of your page.</span></label>
@@ -384,7 +396,7 @@ function publishForm(body, sheet, shot) {
       visibility = b.dataset.vis;
       form.querySelectorAll('[data-vis]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
       hint.textContent =
-        visibility === 'public' ? 'On your profile and in Explore, for anyone.' : 'Hidden from your profile and Explore. Anyone with the link can open it.';
+        visibility === 'public' ? publicHint() : 'Hidden from your profile and Explore. Anyone with the link can open it.';
     }),
   );
 
@@ -428,9 +440,17 @@ function publishForm(body, sheet, shot) {
   });
 }
 
+// Until the e-mail is confirmed, public works are on the profile but not yet in Explore.
+function publicHint() {
+  return needsConfirmation()
+    ? 'On your profile for anyone. It joins Explore once you confirm your e-mail.'
+    : 'On your profile and in Explore, for anyone.';
+}
+
 function success(body, sheet, work) {
   const me = getMe();
   const link = new URL(work.url, location.origin).toString();
+  const waiting = work.visibility === 'public' && needsConfirmation(me);
   body.innerHTML = String(h`
     <div class="fx-success">
       <span class="fx-success__mark">${icon.check()}</span>
@@ -438,9 +458,11 @@ function success(body, sheet, work) {
         <p class="fx-eyebrow">Published</p>
         <h2>It’s on your wall.</h2>
       </div>
-      <p class="fx-muted">${work.visibility === 'public'
-        ? 'Anyone can find it on your profile and in Explore.'
-        : 'It is unlisted: only people you send the link to can open it.'}</p>
+      <p class="fx-muted">${work.visibility !== 'public'
+        ? 'It is unlisted: only people you send the link to can open it.'
+        : waiting
+          ? h`It is on your profile now. It joins Explore when you confirm your e-mail: the link is in your inbox at <b>${me.email}</b>. <button class="fx-link" type="button" data-resend>Send it again</button>`
+          : 'Anyone can find it on your profile and in Explore.'}</p>
       <div class="fx-linkbox"><span>${link.replace(/^https?:\/\//, '')}</span>
         <button class="fx-btn fx-btn--sm" type="button" data-copy>${icon.link()}Copy link</button></div>
     </div>
@@ -455,6 +477,8 @@ function success(body, sheet, work) {
     copy.innerHTML = String(ok ? h`${icon.check()}Copied` : h`${icon.link()}Copy link`);
   });
   $('[data-close]', body).addEventListener('click', () => sheet.close());
+  const resend = $('[data-resend]', body);
+  if (resend) resend.addEventListener('click', () => resendConfirmation(resend));
   copy.focus();
 }
 
