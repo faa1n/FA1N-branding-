@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B0B0C">
+  <meta name="color-scheme" content="dark">
+  <title>{{title}}</title>
+  <meta name="description" content="{{description}}">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="preload" as="font" href="/fonts/Telegraf-Regular.woff2" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/platform/platform.css">
+  <!--fx:head-->
+  <script type="module" src="/platform/explore.js"></script>
+</head>
+<body class="fx-page">
+  <a class="fx-skip" href="#main">Skip to content</a>
+  <div class="fx-ground" aria-hidden="true"></div>
+  <header class="fx-topbar" data-active="explore"></header>
+  <main id="main" class="fx-main">
+    <section class="fx-hero">
+      <div>
+        <p class="fx-eyebrow">Explore</p>
+        <h1 class="fx-display">Every poster here<br>began as <b>a photo</b>.</h1>
+        <p class="fx-lead">Measured, tuned and published by the people who made them. Make yours in the Studio and hang it here.</p>
+      </div>
+      <div class="fx-hero__side">
+        <p class="fx-hero__fact fx-dim">Every work keeps its full-size PNG</p>
+        <a class="fx-btn fx-btn--primary fx-btn--lg" href="/" data-studio-cta>Open the Studio</a>
+      </div>
+    </section>
+    <div class="fx-toolbar">
+      <div class="fx-segment" role="tablist" aria-label="Sort works">
+        <button type="button" role="tab" aria-selected="true" aria-controls="grid" data-sort="latest">Latest</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="grid" data-sort="top">Most appreciated</button>
+        <button type="button" role="tab" aria-selected="false" aria-controls="grid" data-sort="following">Following</button>
+      </div>
+    </div>
+    <div class="fx-grid" id="grid" role="tabpanel" aria-live="polite"></div>
+    <div class="fx-more"><button class="fx-btn" type="button" id="more" hidden>Load more</button></div>
+  </main>
+  <footer class="fx-foot"></footer>
+  <noscript><p class="fx-notice" style="margin:24px">This page needs JavaScript turned on.</p></noscript>
+</body>
+</html>

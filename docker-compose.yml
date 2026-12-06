@@ -1,0 +1,39 @@
+# One server, two containers: the app, and Caddy in front of it for HTTPS (certificates are automatic).
+#   1. Point your domain's A record at this server.
+#   2. cp .env.example .env   and fill it in (DOMAIN=your-domain, PUBLIC_URL=https://your-domain).
+#   3. docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      DATA_DIR: /app/data
+      TRUST_PROXY: 1
+    volumes:
+      - fa1n-data:/app/data
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env, e.g. DOMAIN=fa1n.studio}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  fa1n-data:
+  caddy-data:
+  caddy-config:

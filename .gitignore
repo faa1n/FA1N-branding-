@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Runtime data: the database and every uploaded image live here (back this folder up, never commit it)
+data/
+
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor noise (and local Claude Code settings)
+.DS_Store
+.claude/
+Thumbs.db
+*.log
+
+# Backups made by `npm run backup`
+backups/

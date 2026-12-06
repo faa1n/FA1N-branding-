@@ -1,0 +1,228 @@
+// HTML routes. Pages are plain files in public/; the server fills in the title, link-preview tags,
+// the working name and the data the page needs, so a shared link shows the artwork and the page paints at once.
+import fs from 'node:fs';
+import path from 'node:path';
+import express from 'express';
+import { isAdmin } from './auth.js';
+import { config } from './config.js';
+import { mediaPath } from './images.js';
+import { findActiveUser, findVisibleWork, mePayload, profilePayload, workPayload } from './payloads.js';
+import { mediaHeaders } from './security.js';
+import { escapeHtml, scriptJson } from './util.js';
+
+const templates = new Map();
+
+function template(file) {
+  if (config.isProd && templates.has(file)) return templates.get(file);
+  const html = fs.readFileSync(path.join(config.publicDir, file), 'utf8');
+  if (config.isProd) templates.set(file, html);
+  return html;
+}
+
+const abs = (p) => (p && /^https?:\/\//.test(p) ? p : `${config.publicUrl}${p || '/'}`);
+const cssString = (s) => `"${String(s).replace(/[\\"]/g, '\\$&').replace(/[<>\r\n]/g, '')}"`;
+
+function clip(text, max) {
+  const t = String(text || '').replace(/\s+/g, ' ').trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+}
+
+export function renderPage(req, res, file, opts = {}) {
+  const title = opts.title || `${config.siteName} · Photo to geometric poster generator`;
+  const description = clip(
+    opts.description || 'Turn your photo into a measured geometric poster, then publish it to your own portfolio for anyone to see.',
+    200,
+  );
+  const url = abs(opts.path || req.path);
+  const image = opts.image ? abs(opts.image) : abs('/platform/og-default.jpg');
+
+  const head = [
+    `<meta property="og:site_name" content="${escapeHtml(config.siteName)}">`,
+    `<meta property="og:type" content="${opts.ogType || 'website'}">`,
+    `<meta property="og:title" content="${escapeHtml(opts.ogTitle || title)}">`,
+    `<meta property="og:description" content="${escapeHtml(description)}">`,
+    `<meta property="og:url" content="${escapeHtml(url)}">`,
+    `<meta property="og:image" content="${escapeHtml(image)}">`,
+    opts.imageWidth ? `<meta property="og:image:width" content="${opts.imageWidth}">` : '',
+    opts.imageHeight ? `<meta property="og:image:height" content="${opts.imageHeight}">` : '',
+    `<meta name="twitter:card" content="summary_large_image">`,
+    `<link rel="canonical" href="${escapeHtml(url)}">`,
+    opts.noindex ? '<meta name="robots" content="noindex">' : '',
+    `<style id="fx-brand">:root{--fa1n-name:${cssString(config.siteName)};--fa1n-sign:${cssString(config.siteSign)}}</style>`,
+    `<script>window.__FA1N__=${scriptJson({
+      me: mePayload(req.app.locals.repo, req.user),
+      site: { name: config.siteName, sign: config.siteSign, url: config.publicUrl, signups: config.allowSignups, contact: config.contactEmail },
+      page: opts.page || null,
+    })}</script>`,
+  ]
+    .filter(Boolean)
+    .join('\n  ');
+
+  let html = template(file)
+    .replaceAll('{{title}}', () => escapeHtml(title))
+    .replaceAll('{{description}}', () => escapeHtml(description));
+  html = html.includes('<!--fx:head-->')
+    ? html.replace('<!--fx:head-->', () => head)
+    : html.replace('</head>', () => `  ${head}\n</head>`);
+
+  res
+    .status(opts.status || 200)
+    .set('Cache-Control', 'no-store')
+    .type('html')
+    .send(html);
+}
+
+// Link previews use the small JPEG copy of a work (WebP and multi-megabyte PNGs are not read everywhere).
+function shareImage(work) {
+  const k = Math.min(1, 800 / Math.max(work.width, work.height));
+  return { image: work.images.thumb, imageWidth: Math.round(work.width * k), imageHeight: Math.round(work.height * k) };
+}
+
+export function renderNotFound(req, res) {
+  renderPage(req, res, '404.html', { title: `Not found · ${config.siteName}`, status: 404, noindex: true });
+}
+
+export function createPages({ repo }) {
+  const pages = express.Router();
+  const name = config.siteName;
+
+  pages.get('/', (req, res) => {
+    renderPage(req, res, 'index.html', {
+      ogTitle: `${name} · Turn your photo into a measured poster`,
+      description:
+        'Turn your photo into a measured geometric poster: circles, coordinates, connections and frames drawn from the image itself. Tune it, then publish it to your portfolio.',
+    });
+  });
+  pages.get(['/studio', '/index.html'], (req, res) => res.redirect(301, '/'));
+
+  pages.get('/explore', (req, res) => {
+    renderPage(req, res, 'explore.html', {
+      title: `Explore · ${name}`,
+      description: `Posters made with ${name} and published by the people who made them.`,
+    });
+  });
+
+  pages.get('/@:username', (req, res) => {
+    let user;
+    try {
+      user = findActiveUser(repo, req.params.username);
+    } catch {
+      return renderNotFound(req, res);
+    }
+    if (req.params.username !== user.username) return res.redirect(301, `/@${user.username}`);
+    const data = profilePayload(repo, user, req.user);
+    const cover = data.pinned || repo.listWorks({ userId: user.id, limit: 1 }).works[0];
+    const count = data.stats.works;
+    renderPage(req, res, 'profile.html', {
+      title: `${user.display_name} (@${user.username}) · ${name}`,
+      description: user.bio || `${count} ${count === 1 ? 'work' : 'works'} by ${user.display_name} on ${name}.`,
+      ogType: 'profile',
+      ...(cover ? shareImage(cover) : { image: data.user.avatarUrl }),
+      path: `/@${user.username}`,
+      page: { profile: data },
+    });
+  });
+
+  pages.get('/p/:id', (req, res) => {
+    let row;
+    try {
+      row = findVisibleWork(repo, req.params.id);
+    } catch {
+      return renderNotFound(req, res);
+    }
+    const data = workPayload(repo, row, req.user, req.ip);
+    const w = data.work;
+    renderPage(req, res, 'work.html', {
+      title: `${w.title} by ${w.author.displayName} · ${name}`,
+      description: w.caption || `A ${w.width} × ${w.height} px poster by ${w.author.displayName} (@${w.author.username}), made with ${name}.`,
+      ogType: 'article',
+      ...shareImage(w),
+      path: `/p/${w.id}`,
+      noindex: w.visibility === 'unlisted',
+      page: { work: data },
+    });
+  });
+
+  pages.get('/p/:id/download', (req, res) => {
+    let row;
+    try {
+      row = findVisibleWork(repo, req.params.id);
+    } catch {
+      return renderNotFound(req, res);
+    }
+    const file = mediaPath(row.original_key);
+    if (!file || !fs.existsSync(file)) return renderNotFound(req, res);
+    const base = `${row.title}`
+      .normalize('NFKD')
+      .replace(/[^\w\s-]/g, '')
+      .trim()
+      .replace(/\s+/g, '-')
+      .toLowerCase()
+      .slice(0, 60) || 'poster';
+    mediaHeaders(res);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.attachment(`${base}-${name.toLowerCase()}${path.extname(file)}`);
+    res.sendFile(file);
+  });
+
+  const authPage = (title) => (req, res) => {
+    const path_ = req.path;
+    if (req.user && (path_ === '/signin' || path_ === '/signup')) {
+      const next = typeof req.query.next === 'string' && /^\/(?!\/)/.test(req.query.next) ? req.query.next : `/@${req.user.username}`;
+      return res.redirect(302, next);
+    }
+    renderPage(req, res, 'auth.html', { title: `${title} · ${name}`, noindex: path_ !== '/signup' && path_ !== '/signin' });
+  };
+  pages.get('/signin', authPage('Sign in'));
+  pages.get('/signup', authPage('Create your account'));
+  pages.get('/forgot-password', authPage('Reset your password'));
+  pages.get('/reset-password', authPage('Choose a new password'));
+  pages.get(['/login', '/register'], (req, res) => res.redirect(301, req.path === '/login' ? '/signin' : '/signup'));
+
+  pages.get('/settings', (req, res) => {
+    if (!req.user) return res.redirect(302, '/signin?next=/settings');
+    renderPage(req, res, 'settings.html', { title: `Settings · ${name}`, noindex: true });
+  });
+
+  // The moderation queue. Anyone who is not an admin gets the ordinary "not found" page.
+  pages.get('/admin', (req, res) => {
+    if (!req.user) return res.redirect(302, '/signin?next=/admin');
+    if (!isAdmin(req.user)) return renderNotFound(req, res);
+    renderPage(req, res, 'admin.html', { title: `Moderation · ${name}`, noindex: true });
+  });
+
+  pages.get('/terms', (req, res) => renderPage(req, res, 'terms.html', { title: `Terms · ${name}`, description: `The rules for publishing on ${name}.` }));
+  pages.get('/privacy', (req, res) =>
+    renderPage(req, res, 'privacy.html', { title: `Privacy · ${name}`, description: `What ${name} stores about you, and why.` }),
+  );
+
+  pages.get('/me', (req, res) => res.redirect(302, req.user ? `/@${req.user.username}` : '/signin?next=/me'));
+
+  pages.get('/robots.txt', (req, res) => {
+    res.type('text/plain').send(
+      ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /settings', 'Disallow: /admin', 'Disallow: /reset-password', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
+    );
+  });
+
+  pages.get('/sitemap.xml', (req, res) => {
+    const { users, works } = repo.sitemap();
+    const day = (ms) => new Date(ms).toISOString().slice(0, 10);
+    const urls = [
+      `<url><loc>${config.publicUrl}/</loc></url>`,
+      `<url><loc>${config.publicUrl}/explore</loc></url>`,
+      ...users.map((u) => `<url><loc>${config.publicUrl}/@${escapeHtml(u.username)}</loc><lastmod>${day(u.updated_at)}</lastmod></url>`),
+      ...works.map((w) => `<url><loc>${config.publicUrl}/p/${w.id}</loc><lastmod>${day(w.updated_at)}</lastmod></url>`),
+    ];
+    res
+      .type('application/xml')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
+  });
+
+  // The editor bundle tries to load Vercel's analytics script; this server does not use it.
+  pages.get('/_vercel/insights/script.js', (req, res) => {
+    res.type('application/javascript').set('Cache-Control', 'public, max-age=86400').send('/* analytics disabled */\n');
+  });
+
+  return pages;
+}

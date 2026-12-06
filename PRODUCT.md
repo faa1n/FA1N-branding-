@@ -1,0 +1,57 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Users
+
+- **Makers:** designers and content creators who want a striking poster or social-media visual from one of their own photos. They arrive with an image, play with parameters until the composition looks right, and leave with a PNG, or publish it to their profile.
+- **Visitors:** people who open a shared profile or work link, browse Explore, and may start their own poster from there.
+
+## Product Purpose
+
+A browser tool that turns an uploaded image into a generative geometric composition: circle maps, coordinate labels, connection meshes, a dashed crosshair frame with a center star, pixelation zones, corner frame text, and palette/texture overlays. Around it, a small public platform: every maker gets an account and a profile (a portfolio), every published poster gets its own page, and Explore shows what people made.
+
+Success is a visitor going from "here is my photo" to a poster they would actually post, published on a profile they are glad to share.
+
+## Positioning
+
+The composition is computed from the image itself (detected points, distances and coordinates become the artwork), so every result is specific to the photo and fully tweakable live. It is an instrument for making one-off brand visuals, not a template gallery. The platform exists to show the work, not to keep people scrolling.
+
+## Operating Context
+
+- Used in a desktop browser (laptop first), with a working mobile layout where the canvas sits on top and controls scroll beneath.
+- Studio flow: upload image → adjust sections (Image, Pixelate, Frame Text, Crosshair Frame, Chain, Palette, Texture, Size) → Randomize for exploration → Download PNG, or **Publish**.
+- Publish flow: Publish → sign in or create an account in the same sheet if needed → title, caption, Public or Unlisted, feature on the profile → the work page and the profile.
+- Exports are PNG files sized by the chosen canvas format. A published work keeps that PNG at full size, plus a display copy and a thumbnail made in the browser.
+
+## Capabilities and Constraints
+
+- The editor is a prebuilt Vite/React bundle (`public/assets/index-fa1n-8.js`) plus `public/index.html`. There is no source project; the app's structure and logic must stay as they are. Visual changes are made through CSS overrides in `index.html` and small, targeted bundle patches only when a feature needs them.
+- The platform is a small Node server (Express 5, SQLite through `node:sqlite`, no build step) that serves the editor, the pages and a JSON API. Uploads and the database live in one data folder that must be on persistent storage.
+- The platform wraps the editor from outside (`public/platform/studio.js`): an Explore link, Publish beside Download PNG, and the account. It never changes what the editor does.
+- Interface language: English.
+- Bundled typeface files: Telegraf (UltraLight, Regular, Bold).
+- Built on the open "Brand Assets Generator" by Yordan Stoyanov; the original credits and corner texts still appear as defaults inside the canvas.
+
+## Brand Commitments
+
+- Working name **FA1N** with the signature "Created by · Nour". The name is not final yet; it changes in one place (`SITE_NAME`, `SITE_SIGN`), and the editor, every page, e-mails and link previews follow. The default link-preview image (`public/platform/og-default.jpg`) has the name drawn in and must be redrawn if it changes.
+
+## Evidence on Hand
+
+- Sample images in `public/image-assets-ys/` (the welcome print and the editor samples).
+- No testimonials, user counts, or showcase works exist yet; Explore shows only what people really publish. Do not invent any.
+
+## Product Principles
+
+1. The artwork is the hero: the canvas and the visitor's own image lead every screen, the platform pages included.
+2. Every control earns a visible change; exploration should feel immediate and playful.
+3. Respect the existing app: restyle and wrap it, never rewrite its behavior.
+4. Laptop-first, phone-capable.
+5. A profile is a calm, balanced gallery: who made it, a featured work, honest counts, then every work on an equal mat.
+6. Publishing never costs the work: signing up happens inside the Publish sheet, and the poster is never lost on the way.
+7. Only the finished poster leaves the device; the source photo stays with the maker.

@@ -1,0 +1,445 @@
+// JSON API under /api. Every write needs the same-origin header (see security.js) and most need a session.
+import express from 'express';
+import multer from 'multer';
+import { config } from './config.js';
+import { endSession, hashPassword, isAdmin, requireUser, spendPasswordTime, startSession, verifyPassword } from './auth.js';
+import { mailEnabled, sendPasswordReset } from './mail.js';
+import { removeImage, sameShape, sniffImage, storeImage } from './images.js';
+import { authorOf, findActiveUser, findVisibleWork, mePayload, profilePayload, workPayload } from './payloads.js';
+import { hit, rateLimit, sameOriginGuard } from './security.js';
+import {
+  checkPassword,
+  checkUsername,
+  cleanLine,
+  cleanText,
+  cleanWebsite,
+  fail,
+  newId,
+  newToken,
+  normalizeEmail,
+  sha256,
+} from './util.js';
+
+const HOUR = 3600 * 1000;
+
+export function createApi({ repo }) {
+  const api = express.Router();
+  api.use(express.json({ limit: '64kb' }));
+  api.use(sameOriginGuard);
+
+  const signedIn = (req, res, next) => {
+    requireUser(req);
+    next();
+  };
+
+  const memory = multer.memoryStorage();
+  const workUpload = multer({
+    storage: memory,
+    limits: { fileSize: config.limits.originalBytes, files: 3, fields: 12, fieldSize: 8 * 1024, parts: 20 },
+  }).fields([
+    { name: 'original', maxCount: 1 },
+    { name: 'display', maxCount: 1 },
+    { name: 'thumb', maxCount: 1 },
+  ]);
+  const avatarUpload = multer({
+    storage: memory,
+    limits: { fileSize: config.limits.avatarBytes, files: 1, fields: 4, parts: 6 },
+  }).single('avatar');
+
+  const author = (u) => authorOf(repo, u);
+  const meDto = (u) => mePayload(repo, u);
+  const activeUserByName = (name) => findActiveUser(repo, name);
+  const visibleWork = (id) => findVisibleWork(repo, id);
+
+  // ───────────── Site ─────────────
+
+  api.get('/config', (req, res) => {
+    res.json({
+      siteName: config.siteName,
+      siteSign: config.siteSign,
+      allowSignups: config.allowSignups,
+      emailEnabled: mailEnabled(),
+    });
+  });
+
+  // ───────────── Accounts ─────────────
+
+  api.get('/auth/me', (req, res) => {
+    res.json({ user: req.user ? meDto(req.user) : null });
+  });
+
+  api.post('/auth/signup', rateLimit('signup', 8, HOUR), async (req, res) => {
+    if (!config.allowSignups) fail(403, 'signups_closed', 'New accounts are closed for now.');
+    const body = req.body || {};
+    const email = normalizeEmail(body.email);
+    const name = checkUsername(body.username);
+    const passwordError = checkPassword(body.password);
+    const displayName = cleanLine(body.displayName, 48) || name.username;
+
+    const fields = {};
+    if (!email) fields.email = 'Enter a valid e-mail address.';
+    if (!name.ok) fields.username = name.reason;
+    if (passwordError) fields.password = passwordError;
+    if (Object.keys(fields).length) fail(400, 'invalid', 'Check the highlighted fields.', fields);
+
+    if (repo.userByEmail(email)) {
+      fail(409, 'email_taken', 'That e-mail already has an account.', { email: 'That e-mail already has an account. Sign in instead.' });
+    }
+    if (repo.userByUsername(name.username)) {
+      fail(409, 'username_taken', 'That username is taken.', { username: 'That username is taken.' });
+    }
+
+    const passwordHash = await hashPassword(String(body.password));
+    let user;
+    try {
+      user = repo.createUser({
+        email,
+        username: name.username,
+        displayName,
+        passwordHash,
+        role: config.adminEmails.includes(email) ? 'admin' : 'user',
+      });
+    } catch (err) {
+      if (/UNIQUE/i.test(err.message)) fail(409, 'taken', 'That e-mail or username was just taken. Try another.');
+      throw err;
+    }
+    startSession(repo, res, user.id, req.get('user-agent') || '');
+    res.status(201).json({ user: meDto(user) });
+  });
+
+  api.post('/auth/signin', rateLimit('signin', 20, 15 * 60 * 1000), async (req, res) => {
+    const body = req.body || {};
+    const login = String(body.login ?? body.email ?? '').trim().toLowerCase().replace(/^@/, '');
+    const password = String(body.password ?? '');
+    if (!login || !password) fail(400, 'invalid', 'Enter your e-mail or username, and your password.');
+
+    const user = login.includes('@') ? repo.userByEmail(login) : repo.userByUsername(login);
+    if (!user) {
+      await spendPasswordTime(password);
+      fail(401, 'bad_credentials', 'That e-mail, username or password is not right.');
+    }
+    if (!hit(`signin-account:${user.id}`, 10, 15 * 60 * 1000).ok) {
+      fail(429, 'rate_limited', 'Too many attempts on this account. Wait 15 minutes or reset your password.');
+    }
+    if (!(await verifyPassword(password, user.password_hash))) {
+      fail(401, 'bad_credentials', 'That e-mail, username or password is not right.');
+    }
+    if (user.status !== 'active') fail(403, 'suspended', 'This account is suspended.');
+
+    startSession(repo, res, user.id, req.get('user-agent') || '');
+    res.json({ user: meDto(user) });
+  });
+
+  api.post('/auth/signout', (req, res) => {
+    endSession(repo, req, res);
+    res.json({ ok: true });
+  });
+
+  api.post('/auth/forgot', rateLimit('forgot', 6, HOUR), (req, res) => {
+    const email = normalizeEmail(req.body?.email);
+    if (!email) fail(400, 'invalid', 'Enter a valid e-mail address.', { email: 'Enter a valid e-mail address.' });
+
+    const user = repo.userByEmail(email);
+    if (user && user.status === 'active' && repo.recentResets(user.id, 15 * 60 * 1000) < 3) {
+      const token = newToken(32);
+      repo.insertReset(sha256(token), user.id, Date.now() + HOUR);
+      const link = `${config.publicUrl}/reset-password?token=${token}`;
+      // Not awaited: the answer must take the same time whether or not the account exists.
+      sendPasswordReset(user, link).catch((err) => console.error('[mail] password reset failed:', err.message));
+    }
+    res.json({ ok: true, emailEnabled: mailEnabled() });
+  });
+
+  api.post('/auth/reset', rateLimit('reset', 12, HOUR), async (req, res) => {
+    const body = req.body || {};
+    const passwordError = checkPassword(body.password);
+    if (passwordError) fail(400, 'invalid', passwordError, { password: passwordError });
+    const token = String(body.token || '');
+    const reset = token.length > 20 && token.length < 100 ? repo.validReset(sha256(token)) : null;
+    if (!reset) fail(400, 'bad_token', 'This link has expired or was already used. Ask for a new one.');
+    const user = repo.userById(reset.user_id);
+    if (!user || user.status !== 'active') fail(400, 'bad_token', 'This link is no longer valid.');
+
+    repo.setPassword(user.id, await hashPassword(String(body.password)));
+    repo.consumeReset(reset.id, user.id);
+    repo.deleteUserSessions(user.id);
+    startSession(repo, res, user.id, req.get('user-agent') || '');
+    res.json({ user: meDto(user) });
+  });
+
+  api.get('/users/check', rateLimit('check', 120, 60 * 1000), (req, res) => {
+    const name = checkUsername(req.query.username);
+    if (req.user && name.username === req.user.username) return res.json({ available: true, username: name.username });
+    if (!name.ok) return res.json({ available: false, username: name.username, reason: name.reason });
+    const taken = Boolean(repo.userByUsername(name.username));
+    res.json({ available: !taken, username: name.username, reason: taken ? 'That username is taken.' : undefined });
+  });
+
+  // ───────────── My account ─────────────
+
+  api.patch('/me/profile', signedIn, (req, res) => {
+    const me = req.user;
+    const body = req.body || {};
+    const fields = {};
+
+    const displayName = cleanLine(body.displayName ?? me.display_name, 48);
+    if (!displayName) fields.displayName = 'Add the name people will see.';
+
+    let username = me.username;
+    if (body.username !== undefined && String(body.username).trim().replace(/^@/, '').toLowerCase() !== me.username) {
+      const name = checkUsername(body.username);
+      if (!name.ok) fields.username = name.reason;
+      else if (repo.userByUsername(name.username)) fields.username = 'That username is taken.';
+      else username = name.username;
+    }
+
+    const bio = cleanText(body.bio ?? me.bio, 280, 6);
+    const location = cleanLine(body.location ?? me.location, 48);
+    const website = cleanWebsite(body.website ?? me.website);
+    if (website === null) fields.website = 'Enter a full web address, like https://example.com';
+
+    if (Object.keys(fields).length) fail(400, 'invalid', 'Check the highlighted fields.', fields);
+    const user = repo.updateProfile(me.id, { displayName, username, bio, website, location });
+    res.json({ user: meDto(user) });
+  });
+
+  api.post('/me/avatar', signedIn, rateLimit('avatar', 30, HOUR, (req) => req.user.id), avatarUpload, (req, res) => {
+    const me = req.user;
+    if (!req.file) fail(400, 'missing_file', 'Choose an image for your profile picture.');
+    const info = sniffImage(req.file.buffer);
+    if (!info) fail(415, 'bad_image', 'Use a PNG, JPEG or WebP image.');
+    if (info.width < 32 || info.height < 32 || info.width > 4096 || info.height > 4096) {
+      fail(400, 'bad_size', 'Use an image between 32 and 4096 pixels on each side.');
+    }
+    const key = storeImage(`avatars/${me.id}`, req.file.buffer, info, 'avatar');
+    const user = repo.setAvatar(me.id, key);
+    removeImage(me.avatar_key);
+    res.json({ user: meDto(user) });
+  });
+
+  api.delete('/me/avatar', signedIn, (req, res) => {
+    const me = req.user;
+    const user = repo.setAvatar(me.id, null);
+    removeImage(me.avatar_key);
+    res.json({ user: meDto(user) });
+  });
+
+  api.patch('/me/email', signedIn, rateLimit('email', 10, HOUR, (req) => req.user.id), async (req, res) => {
+    const me = req.user;
+    const email = normalizeEmail(req.body?.email);
+    if (!email) fail(400, 'invalid', 'Enter a valid e-mail address.', { email: 'Enter a valid e-mail address.' });
+    if (!(await verifyPassword(String(req.body?.password ?? ''), me.password_hash))) {
+      fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
+    }
+    const other = repo.userByEmail(email);
+    if (other && other.id !== me.id) fail(409, 'email_taken', 'That e-mail already has an account.', { email: 'That e-mail already has an account.' });
+    const user = repo.setEmail(me.id, email);
+    res.json({ user: meDto(user) });
+  });
+
+  api.post('/me/password', signedIn, rateLimit('password', 10, HOUR, (req) => req.user.id), async (req, res) => {
+    const me = req.user;
+    const body = req.body || {};
+    if (!(await verifyPassword(String(body.currentPassword ?? ''), me.password_hash))) {
+      fail(401, 'bad_password', 'Your current password is not right.', { currentPassword: 'Your current password is not right.' });
+    }
+    const passwordError = checkPassword(body.newPassword);
+    if (passwordError) fail(400, 'invalid', passwordError, { newPassword: passwordError });
+    repo.setPassword(me.id, await hashPassword(String(body.newPassword)));
+    repo.deleteOtherSessions(me.id, req.sessionId);
+    res.json({ ok: true });
+  });
+
+  api.delete('/me', signedIn, rateLimit('delete-account', 5, HOUR, (req) => req.user.id), async (req, res) => {
+    const me = req.user;
+    if (!(await verifyPassword(String(req.body?.password ?? ''), me.password_hash))) {
+      fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
+    }
+    const { workKeys, avatarKey } = repo.deleteUser(me.id);
+    for (const w of workKeys) [w.original_key, w.display_key, w.thumb_key].forEach(removeImage);
+    removeImage(avatarKey);
+    endSession(repo, req, res);
+    res.json({ ok: true });
+  });
+
+  api.put('/me/pinned', signedIn, (req, res) => {
+    const me = req.user;
+    const workId = req.body?.workId ? String(req.body.workId) : null;
+    if (workId) {
+      const w = repo.workById(workId);
+      if (!w || w.user_id !== me.id) fail(404, 'not_found', 'You can only feature your own work.');
+    }
+    const user = repo.setPinned(me.id, workId);
+    res.json({ user: meDto(user) });
+  });
+
+  // ───────────── Profiles ─────────────
+
+  api.get('/users/:username', (req, res) => {
+    res.json(profilePayload(repo, activeUserByName(req.params.username), req.user));
+  });
+
+  api.get('/users/:username/works', (req, res) => {
+    const user = activeUserByName(req.params.username);
+    const isSelf = Boolean(req.user && req.user.id === user.id);
+    res.json(
+      repo.listWorks({ userId: user.id, includeUnlisted: isSelf, viewerId: req.user?.id, cursor: req.query.cursor, limit: req.query.limit }),
+    );
+  });
+
+  async function follow(req, res, on) {
+    const me = requireUser(req);
+    const user = activeUserByName(req.params.username);
+    if (user.id === me.id) fail(400, 'self', 'You cannot follow yourself.');
+    if (!hit(`follow:${me.id}`, 120, HOUR).ok) fail(429, 'rate_limited', 'Slow down a little.');
+    repo.setFollow(me.id, user.id, on);
+    res.json({ following: on, stats: repo.stats(user.id, false) });
+  }
+  api.post('/users/:username/follow', (req, res) => follow(req, res, true));
+  api.delete('/users/:username/follow', (req, res) => follow(req, res, false));
+
+  // ───────────── Works ─────────────
+
+  api.get('/explore', (req, res) => {
+    const sort = ['latest', 'top', 'following'].includes(req.query.sort) ? req.query.sort : 'latest';
+    if (sort === 'following') {
+      const me = requireUser(req);
+      return res.json(repo.listWorks({ sort: 'latest', followingOf: me.id, viewerId: me.id, cursor: req.query.cursor, limit: req.query.limit }));
+    }
+    res.json(repo.listWorks({ sort, viewerId: req.user?.id, cursor: req.query.cursor, limit: req.query.limit }));
+  });
+
+  api.post('/works', signedIn, workUpload, (req, res) => {
+    const me = req.user;
+    if (repo.worksToday(me.id) >= config.limits.worksPerDay) {
+      fail(429, 'rate_limited', `You can publish ${config.limits.worksPerDay} works a day. Try again tomorrow.`);
+    }
+
+    const files = req.files || {};
+    const original = files.original?.[0];
+    const display = files.display?.[0];
+    const thumb = files.thumb?.[0];
+    if (!original || !display || !thumb) fail(400, 'missing_files', 'The poster did not arrive in full. Try again.');
+    if (display.size > config.limits.displayBytes || thumb.size > config.limits.thumbBytes) {
+      fail(413, 'too_large', 'The preview images are too large.');
+    }
+
+    const oi = sniffImage(original.buffer);
+    const di = sniffImage(display.buffer);
+    const ti = sniffImage(thumb.buffer);
+    if (!oi || !di || !ti) fail(415, 'bad_image', 'Only PNG, JPEG and WebP images can be published.');
+    if (oi.width > config.limits.maxSide || oi.height > config.limits.maxSide) fail(413, 'too_large', 'The poster is too large.');
+    if (oi.width < 64 || oi.height < 64) fail(400, 'too_small', 'The poster is too small.');
+    if (di.width > oi.width || di.height > oi.height || !sameShape(oi, di) || !sameShape(oi, ti)) {
+      fail(400, 'mismatch', 'The preview does not match the poster.');
+    }
+
+    const body = req.body || {};
+    const id = newId(10);
+    const folder = `works/${id}`;
+    const stored = [];
+    try {
+      const originalKey = storeImage(folder, original.buffer, oi, 'original');
+      stored.push(originalKey);
+      const displayKey = storeImage(folder, display.buffer, di, 'display');
+      stored.push(displayKey);
+      const thumbKey = storeImage(folder, thumb.buffer, ti, 'thumb');
+      stored.push(thumbKey);
+
+      const work = repo.createWork({
+        id,
+        userId: me.id,
+        title: cleanLine(body.title, 80) || 'Untitled',
+        caption: cleanText(body.caption, 1000, 20),
+        visibility: body.visibility === 'unlisted' ? 'unlisted' : 'public',
+        width: oi.width,
+        height: oi.height,
+        tone: /^#[0-9a-f]{6}$/i.test(String(body.tone || '')) ? String(body.tone).toLowerCase() : null,
+        originalKey,
+        displayKey,
+        thumbKey,
+        originalBytes: original.size,
+      });
+      if (body.pin === 'true' || body.pin === '1') repo.setPinned(me.id, id);
+      res.status(201).json({ work: repo.workDto(work, author(me)) });
+    } catch (err) {
+      stored.forEach(removeImage);
+      throw err;
+    }
+  });
+
+  api.get('/works/:id', (req, res) => {
+    res.json(workPayload(repo, visibleWork(req.params.id), req.user, req.ip));
+  });
+
+  api.patch('/works/:id', signedIn, (req, res) => {
+    const row = visibleWork(req.params.id);
+    if (row.user_id !== req.user.id) fail(403, 'forbidden', 'Only the author can edit this work.');
+    const body = req.body || {};
+    const work = repo.updateWork(row.id, {
+      title: body.title !== undefined ? cleanLine(body.title, 80) || 'Untitled' : row.title,
+      caption: body.caption !== undefined ? cleanText(body.caption, 1000, 20) : row.caption,
+      visibility: body.visibility === undefined ? row.visibility : body.visibility === 'unlisted' ? 'unlisted' : 'public',
+    });
+    res.json({ work: repo.workDto(work, author(req.user)) });
+  });
+
+  api.delete('/works/:id', signedIn, (req, res) => {
+    const row = repo.workById(String(req.params.id));
+    if (!row) fail(404, 'not_found', 'This work is not here anymore.');
+    if (row.user_id !== req.user.id && !isAdmin(req.user)) fail(403, 'forbidden', 'Only the author can delete this work.');
+    repo.deleteWork(row.id);
+    [row.original_key, row.display_key, row.thumb_key].forEach(removeImage);
+    res.json({ ok: true });
+  });
+
+  async function like(req, res, on) {
+    const me = requireUser(req);
+    const row = visibleWork(req.params.id);
+    if (row.user_id === me.id) fail(400, 'self', 'You cannot appreciate your own work.');
+    if (!hit(`like:${me.id}`, 240, HOUR).ok) fail(429, 'rate_limited', 'Slow down a little.');
+    const likes = repo.setLike(me.id, row.id, on);
+    res.json({ liked: on, likes });
+  }
+  api.post('/works/:id/like', (req, res) => like(req, res, true));
+  api.delete('/works/:id/like', (req, res) => like(req, res, false));
+
+  api.post('/works/:id/report', signedIn, rateLimit('report', 20, HOUR, (req) => req.user.id), (req, res) => {
+    const row = visibleWork(req.params.id);
+    const reason = cleanText(req.body?.reason, 500, 8);
+    if (!reason) fail(400, 'invalid', 'Tell us what is wrong with this work.', { reason: 'Tell us what is wrong.' });
+    repo.insertReport(row.id, req.user.id, reason);
+    res.status(201).json({ ok: true });
+  });
+
+  // ───────────── Moderation ─────────────
+
+  const adminOnly = (req, res, next) => {
+    requireUser(req);
+    if (!isAdmin(req.user)) fail(403, 'forbidden', 'Admins only.');
+    next();
+  };
+
+  api.get('/admin/reports', adminOnly, (req, res) => {
+    res.json({ items: repo.reportQueue() });
+  });
+
+  api.post('/admin/works/:id/resolve', adminOnly, (req, res) => {
+    repo.resolveReports(String(req.params.id));
+    res.json({ ok: true });
+  });
+
+  api.post('/admin/users/:username/status', adminOnly, (req, res) => {
+    const user = repo.userByUsername(String(req.params.username).toLowerCase());
+    if (!user) fail(404, 'not_found', 'No such user.');
+    if (user.id === req.user.id) fail(400, 'self', 'You cannot suspend yourself.');
+    const status = req.body?.status === 'suspended' ? 'suspended' : 'active';
+    repo.setStatus(user.id, status);
+    if (status === 'suspended') repo.deleteUserSessions(user.id);
+    res.json({ ok: true, status });
+  });
+
+  api.use((req, res) => fail(404, 'not_found', 'Unknown API route.'));
+
+  return api;
+}

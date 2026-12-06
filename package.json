@@ -1,0 +1,24 @@
+{
+  "name": "fa1n",
+  "version": "2.0.0",
+  "private": true,
+  "description": "FA1N: turn a photo into a measured poster, then publish it to your own public portfolio.",
+  "type": "module",
+  "main": "server/index.js",
+  "engines": {
+    "node": ">=22.16"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "dev": "node --disable-warning=ExperimentalWarning --watch-path=server --watch-preserve-output server/index.js",
+    "test": "node --test \"test/*.test.js\"",
+    "backup": "node scripts/backup.js",
+    "make-admin": "node scripts/make-admin.js"
+  },
+  "dependencies": {
+    "compression": "^1.8.2",
+    "express": "^5.3.0",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.4"
+  }
+}

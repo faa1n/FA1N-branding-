@@ -1,0 +1,470 @@
+// The Studio is the original editor, untouched. This module only adds the platform around it:
+// Explore and the account on the welcome screen, and Publish / account beside Download PNG.
+// Publishing sends the finished poster (the editor's own export canvas), never the photo.
+
+import {
+  $,
+  accountChip,
+  api,
+  averageTone,
+  busy,
+  canvasToBlob,
+  copyText,
+  encodeCompact,
+  getMe,
+  h,
+  icon,
+  onMe,
+  openSheet,
+  scaled,
+  setMe,
+  showErrors,
+  signInUrl,
+  site,
+  siteHost,
+  sizeLabel,
+  toast,
+  upload,
+  watchUsername,
+} from './core.js';
+
+const doc = document.documentElement;
+doc.classList.add('fx-studio');
+
+const ROW = '#root>div>div:last-child>div:first-child'; // the editor's top-right action row
+const editorCanvas = () => document.querySelector('#root>div>div:last-child canvas');
+const MAX_ORIGINAL = 40 * 1024 * 1024;
+
+// ───────────── What the person is working on ─────────────
+
+let photoName = '';
+let unsaved = false;
+
+// The file name of the photo they open becomes the suggested title (texture uploads are ignored).
+document.addEventListener(
+  'change',
+  (e) => {
+    const input = e.target;
+    if (!(input instanceof HTMLInputElement) || input.type !== 'file' || !input.closest('#root')) return;
+    const label = input.closest('label');
+    if (label && /texture/i.test(label.textContent || '')) return;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    photoName = file.name;
+    unsaved = true;
+  },
+  true,
+);
+
+// Leaving the page throws the poster away; ask first once a photo of their own is in.
+window.addEventListener('beforeunload', (e) => {
+  if (!unsaved) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+
+function titleFromFile(name) {
+  const base = String(name || '')
+    .replace(/\.[a-z0-9]{2,5}$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // Camera and screenshot names say nothing about the picture.
+  if (!base || /^(img|dsc|dscn|dcim|pxl|mvimg|photo|image|screenshot|screen shot|whatsapp image|signal|wp)\b/i.test(base) || /^[\d\s.]+$/.test(base)) return '';
+  return (base.charAt(0).toUpperCase() + base.slice(1)).slice(0, 80);
+}
+
+// ───────────── Welcome screen: Explore and the account ─────────────
+
+function paintWelcome() {
+  const stage = $('#fa1n-welcome .fw-stage');
+  if (!stage) return;
+  let nav = $('.fx-wnav', stage);
+  if (!nav) {
+    nav = document.createElement('nav');
+    nav.className = 'fx-wnav';
+    nav.setAttribute('aria-label', 'Site');
+    stage.appendChild(nav);
+  }
+  nav.innerHTML = String(h`<a class="fx-wnav__link" href="/explore">Explore</a>`);
+  const me = getMe();
+  if (me) nav.appendChild(accountChip({ onSignOut: () => toast('Signed out.') }));
+  else {
+    nav.insertAdjacentHTML(
+      'beforeend',
+      String(h`<a class="fx-wnav__link" href="${signInUrl('/')}">Sign in</a>
+        ${site.signups ? h`<a class="fx-btn fx-btn--sm" href="/signup">Create account</a>` : ''}`),
+    );
+  }
+}
+
+// ───────────── Editor: Explore · Publish · Download PNG · account ─────────────
+
+function paintStageAccount(slot) {
+  slot.innerHTML = '';
+  if (getMe()) slot.appendChild(accountChip({ onSignOut: () => toast('Signed out. Your poster is still here.') }));
+  else {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'fx-chip fx-signin';
+    btn.innerHTML = String(h`${icon.user()}<span>Sign in</span>`);
+    btn.addEventListener('click', () => openAuthSheet());
+    slot.appendChild(btn);
+  }
+}
+
+function mountStage() {
+  const row = $(ROW);
+  if (!row || row.querySelector(':scope > .fx-publish')) return;
+
+  const explore = document.createElement('a');
+  explore.className = 'fx-stage-link';
+  explore.href = '/explore';
+  explore.textContent = 'Explore';
+
+  const publish = document.createElement('button');
+  publish.type = 'button';
+  publish.className = 'fx-publish';
+  publish.textContent = 'Publish';
+  publish.setAttribute('aria-label', 'Publish to your profile');
+  publish.addEventListener('click', () => openPublish(publish));
+
+  const account = document.createElement('div');
+  account.className = 'fx-stage-account';
+  paintStageAccount(account);
+
+  const download = Array.from(row.children).find((n) => n.tagName === 'BUTTON');
+  row.prepend(explore);
+  if (download) download.before(publish);
+  else row.append(publish);
+  row.append(account);
+}
+
+// React replaces the static snapshot when it starts, and may redraw later: put the controls back.
+let queued = false;
+new MutationObserver(() => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    mountStage();
+  });
+}).observe($('#root') || document.body, { childList: true, subtree: true });
+
+onMe(() => {
+  paintWelcome();
+  const slot = $(`${ROW} > .fx-stage-account`);
+  if (slot) paintStageAccount(slot);
+});
+
+// ───────────── Account, without leaving the editor ─────────────
+
+function authForm(mode) {
+  if (mode === 'signup') {
+    return h`
+      <form class="fx-form" novalidate data-mode="signup">
+        <label class="fx-field"><span class="fx-label">Your name</span>
+          <input class="fx-input" name="displayName" autocomplete="name" maxlength="48" required>
+          <p class="fx-error" data-error="displayName"></p></label>
+        <label class="fx-field"><span class="fx-label">Username</span>
+          <span class="fx-prefix"><span>${siteHost}/@</span><input class="fx-input" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="24" required></span>
+          <p class="fx-ok" data-username-ok></p>
+          <p class="fx-error" data-error="username"></p></label>
+        <label class="fx-field"><span class="fx-label">E-mail</span>
+          <input class="fx-input" type="email" name="email" autocomplete="email" autocapitalize="off" spellcheck="false" required>
+          <p class="fx-error" data-error="email"></p></label>
+        <label class="fx-field"><span class="fx-label">Password</span>
+          <input class="fx-input" type="password" name="password" autocomplete="new-password" minlength="8" required>
+          <span class="fx-hint">At least 8 characters.</span>
+          <p class="fx-error" data-error="password"></p></label>
+        <p class="fx-error" data-error="form"></p>
+        <button class="fx-btn fx-btn--primary fx-btn--block" type="submit">Create account</button>
+        <p class="fx-fine">By creating an account you agree to the <a class="fx-link" href="/terms" target="_blank" rel="noopener">terms</a> and the <a class="fx-link" href="/privacy" target="_blank" rel="noopener">privacy notice</a>.</p>
+      </form>`;
+  }
+  return h`
+    <form class="fx-form" novalidate data-mode="signin">
+      <label class="fx-field"><span class="fx-label">E-mail or username</span>
+        <input class="fx-input" name="login" autocomplete="username" autocapitalize="off" spellcheck="false" required>
+        <p class="fx-error" data-error="login"></p></label>
+      <label class="fx-field"><span class="fx-label">Password</span>
+        <input class="fx-input" type="password" name="password" autocomplete="current-password" required>
+        <p class="fx-error" data-error="password"></p></label>
+      <p class="fx-error" data-error="form"></p>
+      <button class="fx-btn fx-btn--primary fx-btn--block" type="submit">Sign in</button>
+      <p class="fx-fine"><a class="fx-link" href="/forgot-password" target="_blank" rel="noopener">Forgot your password?</a> It opens in a new tab, so your poster stays here.</p>
+    </form>`;
+}
+
+// Fills `slot` with a sign-in / create-account switcher; resolves `onDone(user)` when signed in.
+function mountAuth(slot, { mode = site.signups ? 'signup' : 'signin', title, lead, onDone }) {
+  const paint = () => {
+    slot.innerHTML = String(h`
+      <div class="fx-inline-auth__head">
+        <p class="fx-eyebrow">${site.name} account</p>
+        <h2>${title(mode)}</h2>
+        <p class="fx-muted">${lead}</p>
+      </div>
+      ${site.signups
+        ? h`<div class="fx-segment" role="group" aria-label="Account">
+            <button type="button" data-mode="signup" aria-pressed="${String(mode === 'signup')}">New account</button>
+            <button type="button" data-mode="signin" aria-pressed="${String(mode === 'signin')}">Sign in</button>
+          </div>`
+        : ''}
+      ${authForm(mode)}`);
+
+    slot.querySelectorAll('[data-mode]').forEach((b) => {
+      if (b.tagName !== 'BUTTON') return;
+      b.addEventListener('click', () => {
+        if (b.dataset.mode === mode) return;
+        mode = b.dataset.mode;
+        paint();
+        $('form input', slot)?.focus();
+      });
+    });
+
+    const form = $('form', slot);
+    if (mode === 'signup') {
+      watchUsername({ input: form.username, ok: $('[data-username-ok]', form), err: $('[data-error="username"]', form), nameInput: form.displayName });
+    }
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submit = $('[type="submit"]', form);
+      showErrors(form, null);
+      busy(submit, true);
+      try {
+        const { user } =
+          mode === 'signup'
+            ? await api('POST', '/auth/signup', {
+                displayName: form.displayName.value,
+                username: form.username.value,
+                email: form.email.value,
+                password: form.password.value,
+              })
+            : await api('POST', '/auth/signin', { login: form.login.value, password: form.password.value });
+        setMe(user);
+        onDone(user, mode);
+      } catch (err) {
+        busy(submit, false);
+        showErrors(form, err);
+      }
+    });
+  };
+  paint();
+}
+
+function openAuthSheet() {
+  const sheet = openSheet({ label: 'Your account', content: '<div class="fx-inline-auth"></div>' });
+  mountAuth($('.fx-inline-auth', sheet.body), {
+    title: (m) => (m === 'signup' ? 'Make your portfolio.' : 'Welcome back.'),
+    lead: 'Your poster stays right here while you do this.',
+    onDone: (user, mode) => {
+      sheet.close();
+      toast(mode === 'signup' ? `Welcome, ${user.displayName}. Publish puts this poster on your profile.` : `Signed in as @${user.username}.`, { duration: 5000 });
+    },
+  });
+}
+
+// ───────────── Publish ─────────────
+
+let publishing = false;
+
+async function snapshot(canvas) {
+  const width = canvas.width;
+  const height = canvas.height;
+  const original = canvasToBlob(canvas, 'image/png'); // the full poster, exactly what Download PNG saves
+  original.catch(() => {}); // awaited at upload time; this only keeps an early failure from being reported twice
+  const displayCanvas = scaled(canvas, 1600);
+  // The small copy doubles as the link-preview image, so it is a JPEG: every chat app and network reads it.
+  const thumbCanvas = scaled(displayCanvas, 800);
+  const [display, thumb] = await Promise.all([encodeCompact(displayCanvas, 0.9), canvasToBlob(thumbCanvas, 'image/jpeg', 0.84)]);
+  return { width, height, original, display, thumb, tone: averageTone(thumbCanvas), preview: URL.createObjectURL(display) };
+}
+
+async function openPublish(trigger) {
+  if (publishing) return;
+  const canvas = editorCanvas();
+  if (!canvas || !canvas.width || !canvas.height) {
+    toast('The poster is still drawing. Try again in a moment.');
+    return;
+  }
+  publishing = true;
+  trigger.setAttribute('aria-busy', 'true');
+  let shot;
+  try {
+    shot = await snapshot(canvas);
+  } catch {
+    toast('Could not read the poster. Try again.');
+    return;
+  } finally {
+    publishing = false;
+    trigger.removeAttribute('aria-busy');
+  }
+
+  const sheet = openSheet({
+    wide: true,
+    label: 'Publish',
+    onClose: () => URL.revokeObjectURL(shot.preview),
+    content: h`
+      <div class="fx-publish-sheet">
+        <div class="fx-publish-sheet__art">
+          <figure class="fx-art" style="--ratio:${shot.width / shot.height};--tone:${shot.tone}" data-size="${sizeLabel(shot.width, shot.height)}">
+            <img src="${shot.preview}" alt="The poster you are publishing" class="is-loaded">
+          </figure>
+        </div>
+        <div class="fx-publish-sheet__body"></div>
+      </div>`,
+  });
+  const body = $('.fx-publish-sheet__body', sheet.body);
+
+  const showForm = () => publishForm(body, sheet, shot);
+  if (getMe()) showForm();
+  else {
+    body.innerHTML = '<div class="fx-inline-auth"></div>';
+    mountAuth($('.fx-inline-auth', body), {
+      title: (m) => (m === 'signup' ? 'One account, then it’s yours to publish.' : 'Sign in to publish.'),
+      lead: 'Your poster waits right here while you do this.',
+      onDone: () => {
+        showForm();
+        $('[name="title"]', body)?.focus();
+      },
+    });
+  }
+}
+
+function publishForm(body, sheet, shot) {
+  const me = getMe();
+  let visibility = 'public';
+  const suggested = titleFromFile(photoName);
+
+  body.innerHTML = String(h`
+    <div>
+      <p class="fx-eyebrow">Publish to @${me.username}</p>
+      <h2>Hang it on your wall.</h2>
+    </div>
+    <form class="fx-form" novalidate>
+      <label class="fx-field"><span class="fx-label"><span>Title</span><span data-count></span></span>
+        <input class="fx-input" name="title" maxlength="80" placeholder="Untitled" value="${suggested}" autocomplete="off" autofocus>
+        <p class="fx-error" data-error="title"></p></label>
+      <label class="fx-field"><span class="fx-label"><span>Caption</span><span>Optional</span></span>
+        <textarea class="fx-textarea" name="caption" maxlength="1000" rows="3" placeholder="Where the photo was taken, what you tuned, anything worth knowing."></textarea>
+        <p class="fx-error" data-error="caption"></p></label>
+      <div class="fx-field">
+        <span class="fx-label" id="vis-label">Who can see it</span>
+        <div class="fx-segment" role="group" aria-labelledby="vis-label">
+          <button type="button" data-vis="public" aria-pressed="true">Public</button>
+          <button type="button" data-vis="unlisted" aria-pressed="false">Unlisted</button>
+        </div>
+        <span class="fx-hint" data-vis-hint>On your profile and in Explore, for anyone.</span>
+      </div>
+      <label class="fx-check"><input type="checkbox" name="pin" ${me.pinnedWorkId ? '' : 'checked'}>
+        <span><strong>Feature it on my profile</strong>Shown large at the top of your page.</span></label>
+      <p class="fx-error" data-error="form"></p>
+      <div class="fx-progress" hidden><i></i></div>
+      <div class="fx-publish-sheet__foot">
+        <button class="fx-btn" type="button" data-cancel>Cancel</button>
+        <button class="fx-btn fx-btn--primary" type="submit">${icon.star()}Publish</button>
+      </div>
+      <p class="fx-fine">Only the finished poster is uploaded, at ${sizeLabel(shot.width, shot.height)}. Your photo never leaves this device.</p>
+    </form>`);
+
+  const form = $('form', body);
+  const title = form.title;
+  const count = $('[data-count]', form);
+  const paintCount = () => {
+    count.textContent = `${title.value.length} / 80`;
+  };
+  title.addEventListener('input', paintCount);
+  paintCount();
+  requestAnimationFrame(() => title.focus({ preventScroll: true }));
+
+  const hint = $('[data-vis-hint]', form);
+  form.querySelectorAll('[data-vis]').forEach((b) =>
+    b.addEventListener('click', () => {
+      visibility = b.dataset.vis;
+      form.querySelectorAll('[data-vis]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      hint.textContent =
+        visibility === 'public' ? 'On your profile and in Explore, for anyone.' : 'Hidden from your profile and Explore. Anyone with the link can open it.';
+    }),
+  );
+
+  $('[data-cancel]', form).addEventListener('click', () => sheet.close());
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submit = $('[type="submit"]', form);
+    const bar = $('.fx-progress', form);
+    showErrors(form, null);
+    busy(submit, true);
+    sheet.dismissible = false;
+    try {
+      const original = await shot.original;
+      if (original.size > MAX_ORIGINAL) {
+        throw new Error('This poster is over 40 MB. Pick a fixed size under Export › Size, then publish again.');
+      }
+      const data = new FormData();
+      data.append('title', title.value);
+      data.append('caption', form.caption.value);
+      data.append('visibility', visibility);
+      data.append('tone', shot.tone);
+      data.append('pin', form.pin.checked ? '1' : '');
+      data.append('original', original, 'poster.png');
+      data.append('display', shot.display, shot.display.type === 'image/webp' ? 'display.webp' : 'display.jpg');
+      data.append('thumb', shot.thumb, shot.thumb.type === 'image/webp' ? 'thumb.webp' : 'thumb.jpg');
+
+      bar.hidden = false;
+      const { work } = await upload('/works', data, (p) => bar.style.setProperty('--p', `${Math.round(p * 100)}%`));
+      if (form.pin.checked) setMe({ ...getMe(), pinnedWorkId: work.id });
+      unsaved = false;
+      sheet.dismissible = true;
+      success(body, sheet, work);
+    } catch (err) {
+      sheet.dismissible = true;
+      bar.hidden = true;
+      bar.style.setProperty('--p', '0%');
+      busy(submit, false);
+      showErrors(form, err);
+    }
+  });
+}
+
+function success(body, sheet, work) {
+  const me = getMe();
+  const link = new URL(work.url, location.origin).toString();
+  body.innerHTML = String(h`
+    <div class="fx-success">
+      <span class="fx-success__mark">${icon.check()}</span>
+      <div>
+        <p class="fx-eyebrow">Published</p>
+        <h2>It’s on your wall.</h2>
+      </div>
+      <p class="fx-muted">${work.visibility === 'public'
+        ? 'Anyone can find it on your profile and in Explore.'
+        : 'It is unlisted: only people you send the link to can open it.'}</p>
+      <div class="fx-linkbox"><span>${link.replace(/^https?:\/\//, '')}</span>
+        <button class="fx-btn fx-btn--sm" type="button" data-copy>${icon.link()}Copy link</button></div>
+    </div>
+    <div class="fx-publish-sheet__foot">
+      <a class="fx-btn" href="/@${me.username}">Your profile</a>
+      <a class="fx-btn fx-btn--primary" href="${work.url}">View the work ${icon.arrow()}</a>
+    </div>
+    <button class="fx-link fx-keep" type="button" data-close>Keep editing</button>`);
+  const copy = $('[data-copy]', body);
+  copy.addEventListener('click', async () => {
+    const ok = await copyText(link);
+    copy.innerHTML = String(ok ? h`${icon.check()}Copied` : h`${icon.link()}Copy link`);
+  });
+  $('[data-close]', body).addEventListener('click', () => sheet.close());
+  copy.focus();
+}
+
+// ───────────── Start ─────────────
+
+paintWelcome();
+mountStage();
+
+const params = new URLSearchParams(location.search);
+if (params.has('goodbye')) {
+  history.replaceState(null, '', '/');
+  toast('Your account and everything on it are deleted.', { duration: 6000 });
+}

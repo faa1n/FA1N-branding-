@@ -1,0 +1,14 @@
+.git
+.github
+.vscode
+.claude
+node_modules
+data
+backups
+_archive
+test
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
