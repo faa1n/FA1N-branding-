@@ -1520,9 +1520,12 @@
         box-shadow: 0 12px 24px -14px rgba(0, 0, 0, 0.8) !important;
       }
 
+      /* Fit the window without changing the poster's shape: a tall poster fills the height, a wide one the
+         width. A fixed height with a capped width squeezed wide posters. */
       #root>div>div:last-child>div[style*="line-height: 0"]>canvas {
-        height: calc(calc(var(--app-h) * 0.46) - 104px) !important;
         width: auto !important;
+        height: auto !important;
+        max-height: calc(calc(var(--app-h) * 0.46) - 104px) !important;
         max-width: 84vw !important;
       }
 
@@ -2244,7 +2247,7 @@
       }
 
       #root>div>div:last-child>div[style*="line-height: 0"]>canvas {
-        height: calc(calc(var(--app-h) * 0.56) - 98px) !important;
+        max-height: calc(calc(var(--app-h) * 0.56) - 98px) !important;
         max-width: 92vw !important;
       }
 
