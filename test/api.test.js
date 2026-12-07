@@ -1017,6 +1017,16 @@ describe('sign in with Google', () => {
     assert.equal((await googleSignIn({ sub: 'g-4006', email: 'z@example.com', email_verified: true }, { next: '/\\evil.example' })).location.startsWith('/@z'), true);
   });
 
+  test('the Studio Google window ends on a page that tells the Studio tab', async () => {
+    const res = await googleSignIn({ sub: 'g-6006', email: 'studio@example.com', email_verified: true, name: 'Studio' }, { next: '/auth/google/done' });
+    assert.equal(res.location, '/auth/google/done');
+    const done = await (await fetch(`${base}/auth/google/done`, { headers: { cookie: res.cookie } })).text();
+    assert.match(done, /You are signed in/);
+    assert.match(done, /BroadcastChannel\('fa1n-auth'\)/);
+    const signedOut = await (await fetch(`${base}/auth/google/done`)).text();
+    assert.match(signedOut, /did not finish/);
+  });
+
   test('a Google-only account adds a password, and deletes itself by typing its username', async () => {
     const res = await googleSignIn({ sub: 'g-5005', email: 'leaver@example.com', email_verified: true, name: 'Leaver' });
     const headers = { cookie: res.cookie, origin: base, 'x-requested-with': 'fa1n', 'content-type': 'application/json' };

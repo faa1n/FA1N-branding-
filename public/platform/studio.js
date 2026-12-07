@@ -201,6 +201,54 @@ function authForm(mode) {
     </form>`;
 }
 
+// Google's own four-colour G, as its sign-in guidelines ask for on this button.
+const googleMark = h`<svg class="fx-google__g" viewBox="0 0 18 18" aria-hidden="true" width="18" height="18">
+  <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"/>
+  <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z"/>
+  <path fill="#FBBC05" d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33Z"/>
+  <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z"/>
+</svg>`;
+
+// Google sign-in in a second window (a new tab on phones), so the poster in this one is never lost.
+// The other window says when it is done; coming back to this tab also checks, in case that message is missed.
+let googleWatch = null;
+function googleInWindow(slot, onDone) {
+  const win = window.open('/auth/google?next=%2Fauth%2Fgoogle%2Fdone', 'fa1n-google', 'popup,width=500,height=680');
+  if (!win) {
+    toast('Your browser blocked the Google window. Allow pop-ups for this site, then try again.', { duration: 6000 });
+    return;
+  }
+  googleWatch?.();
+  let channel = null;
+  const check = async () => {
+    if (document.visibilityState === 'hidden') return;
+    try {
+      const { user } = await api('GET', '/auth/me');
+      if (!user) return;
+      stop();
+      setMe(user);
+      if (slot.isConnected) onDone(user, 'google');
+    } catch {
+      /* still signed out: keep waiting */
+    }
+  };
+  const stop = () => {
+    channel?.close();
+    window.removeEventListener('focus', check);
+    document.removeEventListener('visibilitychange', check);
+    googleWatch = null;
+  };
+  try {
+    channel = new BroadcastChannel('fa1n-auth');
+    channel.onmessage = check;
+  } catch {
+    /* older browsers: the focus check below is enough */
+  }
+  window.addEventListener('focus', check);
+  document.addEventListener('visibilitychange', check);
+  googleWatch = stop;
+}
+
 // Fills `slot` with a sign-in / create-account switcher; resolves `onDone(user)` when signed in.
 function mountAuth(slot, { mode = site.signups ? 'signup' : 'signin', title, lead, onDone }) {
   const paint = () => {
@@ -216,7 +264,13 @@ function mountAuth(slot, { mode = site.signups ? 'signup' : 'signin', title, lea
             <button type="button" data-mode="signin" aria-pressed="${String(mode === 'signin')}">Sign in</button>
           </div>`
         : ''}
+      ${site.google
+        ? h`<button class="fx-btn fx-btn--block fx-google" type="button" data-google>${googleMark}<span>Continue with Google</span></button>
+            <p class="fx-or"><span>or with e-mail</span></p>`
+        : ''}
       ${authForm(mode)}`);
+
+    $('[data-google]', slot)?.addEventListener('click', () => googleInWindow(slot, onDone));
 
     slot.querySelectorAll('[data-mode]').forEach((b) => {
       if (b.tagName !== 'BUTTON') return;
@@ -269,7 +323,9 @@ function openAuthSheet() {
     onDone: (user, mode) => {
       sheet.close();
       toast(
-        mode === 'signup'
+        mode === 'google'
+          ? `Signed in as @${user.username}. Publish puts this poster on your profile.`
+          : mode === 'signup'
           ? `Welcome, ${user.displayName}. Publish puts this poster on your profile.${needsConfirmation(user) ? ' We also sent you a link to confirm your e-mail.' : ''}`
           : `Signed in as @${user.username}.`,
         { duration: 6000 },

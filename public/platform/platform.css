@@ -2140,10 +2140,15 @@ select.fx-select option {
   flex: none;
 }
 
+.fx-inline-auth .fx-google {
+  margin-bottom: 0;
+}
+
 .fx-auth .fx-panel > .fx-google__error {
   margin: 0 0 14px;
 }
 
+.fx-inline-auth .fx-or,
 .fx-auth .fx-panel > .fx-or {
   display: flex;
   align-items: center;
