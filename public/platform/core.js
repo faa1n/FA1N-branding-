@@ -71,6 +71,7 @@ export const icon = {
   plus: () => svg('<path d="M12 5v14M5 12h14"/>'),
   close: () => svg('<path d="M6 6l12 12M18 6L6 18"/>'),
   check: () => svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
+  more: () => svg('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>'),
   chevron: () => svg('<path d="M6 9l6 6 6-6"/>'),
   user: () => svg('<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'),
   settings: () =>
@@ -194,6 +195,56 @@ window.addEventListener('beforeinstallprompt', (e) => {
 window.addEventListener('appinstalled', () => {
   installPrompt = null;
 });
+
+// Phones always get the menu item (desktop only when the browser offers its own install button). Opened from
+// the home screen already, it is gone.
+const isInstalled = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isPhone = () => matchMedia('(hover: none) and (pointer: coarse)').matches;
+const isApple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const canInstall = () => !isInstalled() && (installPrompt || isPhone());
+
+// Where the browser keeps "Add to Home Screen". A page cannot press it itself (the share sheet a page opens
+// leaves it out), so this shows the three taps, pointing at the browser's own buttons.
+function installSteps() {
+  const apple = isApple();
+  const steps = apple
+    ? [
+        [icon.more(), t('Tap the ••• button next to the address bar, then Share.'), t('In some browsers the Share button sits right in the address bar.')],
+        [icon.plus(), t('Scroll down and choose Add to Home Screen.'), t('Not in the list? Tap View More at the bottom.')],
+        [icon.check(), t('Tap Add.'), t('FA1N opens from your home screen, full screen, like any app.')],
+      ]
+    : [
+        [icon.more(), t('Open the browser menu (⋮ at the top or bottom).'), ''],
+        [icon.plus(), t('Choose Install app or Add to Home screen.'), ''],
+        [icon.check(), t('Tap Install.'), t('FA1N opens from your home screen, full screen, like any app.')],
+      ];
+  const sheet = openSheet({
+    label: t('Install the app'),
+    content: h`
+      <div class="fx-install">
+        <span class="fx-install__icon" aria-hidden="true"><img src="/apple-touch-icon.png" alt="" width="64" height="64"></span>
+        <h2>Install the app</h2>
+        <p class="fx-muted">FA1N on your home screen: one tap to open, no browser bars.</p>
+        <ol class="fx-install__steps">
+          ${steps.map(([ic, title, note], i) => h`<li><span class="fx-install__n" aria-hidden="true">${ic}</span>
+            <div><b>${t('Step {n}', { n: i + 1 })}</b><p>${title}</p>${note ? h`<small>${note}</small>` : ''}</div></li>`)}
+        </ol>
+        <button class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" type="button" data-done>Got it</button>
+      </div>`,
+  });
+  sheet.body.querySelector('[data-done]').addEventListener('click', () => sheet.close());
+}
+
+export async function installApp() {
+  const prompt = installPrompt;
+  if (prompt) {
+    installPrompt = null;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => {});
+    return;
+  }
+  installSteps();
+}
 
 export async function signOut() {
   await api('POST', '/auth/signout').catch(() => {});
@@ -908,7 +959,7 @@ export function accountMenu(anchor, { onSignOut } = {}) {
           : ''}</a>`
       : ''}
     <a role="menuitem" href="/settings">${icon.settings()}Settings</a>
-    ${installPrompt ? h`<button role="menuitem" type="button" data-install>${icon.download()}Install the app</button>` : ''}
+    ${canInstall() ? h`<button role="menuitem" type="button" data-install>${icon.download()}Install the app</button>` : ''}
     ${languageItem()}
     <hr>
     <button role="menuitem" type="button" data-signout>${icon.logout()}Sign out</button>`);
@@ -920,13 +971,9 @@ export function accountMenu(anchor, { onSignOut } = {}) {
   menu.style.left = `${Math.round(Math.min(window.innerWidth - width - 12, Math.max(12, r.right - width)))}px`;
   anchor.setAttribute('aria-expanded', 'true');
 
-  $('[data-install]', menu)?.addEventListener('click', async () => {
+  $('[data-install]', menu)?.addEventListener('click', () => {
     closeMenus();
-    const prompt = installPrompt;
-    installPrompt = null;
-    if (!prompt) return;
-    prompt.prompt();
-    await prompt.userChoice.catch(() => {});
+    installApp();
   });
 
   $('[data-lang]', menu)?.addEventListener('click', (e) => switchLanguage(e.currentTarget.dataset.lang));

@@ -5518,3 +5518,81 @@ html[dir="rtl"] #root input[type="range"] {
 #root>div>div:last-child>div:first-child>a.fx-stage-lang {
   text-decoration: none;
 }
+
+/* ───────────── Install the app: the three taps, for browsers that install from their own menu ───────────── */
+.fx-install {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+
+.fx-install__icon img {
+  display: block;
+  width: 64px;
+  height: 64px;
+  border-radius: 15px;
+  box-shadow: 0 0 0 1px rgba(237, 235, 230, 0.12), 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.fx-install h2 {
+  margin: 8px 0 0;
+}
+
+.fx-install > p {
+  margin: 0 0 6px;
+}
+
+.fx-install__steps {
+  display: grid;
+  width: 100%;
+  margin: 4px 0 14px;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--fx-hair);
+}
+
+.fx-install__steps li {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--fx-hair);
+}
+
+.fx-install__n {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1px solid var(--fx-hair-2);
+  color: var(--fx-cream);
+}
+
+.fx-install__n svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fx-install__steps b {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--fx-text-3);
+  font: 500 10px/1.2 var(--fx-font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.fx-install__steps p {
+  margin: 0;
+  color: var(--fx-cream);
+  font: 400 15px/1.4 var(--fx-font-ui);
+}
+
+.fx-install__steps small {
+  display: block;
+  margin-top: 4px;
+  color: var(--fx-text-3);
+  font: 400 12.5px/1.45 var(--fx-font-ui);
+}
