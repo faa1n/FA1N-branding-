@@ -53,6 +53,7 @@ const svg = (body, extra = '') =>
   raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" ${extra}>${body}</svg>`);
 
 export const icon = {
+  expand: () => svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
   // The like: a faceted heart, all straight edges and mitred corners, in the same drawn-with-a-ruler language
   // as the posters.
   heart: () => svg('<path d="M12 20.5L3 11.5V6.5L6.5 3h3L12 5.5 14.5 3h3L21 6.5v5z" stroke-linejoin="miter" stroke-miterlimit="8"/>'),

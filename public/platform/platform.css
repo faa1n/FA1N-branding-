@@ -5177,3 +5177,187 @@ html.fx-feed-open body {
     animation: none;
   }
 }
+
+/* ───────────── Studio: full view of the poster ───────────── */
+
+#root .fx-view-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid rgba(237, 235, 230, 0.28);
+  border-radius: 50%;
+  background: rgba(11, 11, 12, 0.52);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  backdrop-filter: blur(12px) saturate(140%);
+  box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.9);
+  color: var(--fx-cream);
+  cursor: zoom-in;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: background-color 160ms var(--fx-ease-out), transform 140ms var(--fx-ease-out);
+}
+
+#root .fx-view-btn svg {
+  width: 17px;
+  height: 17px;
+}
+
+#root .fx-view-btn:active {
+  transform: scale(0.92);
+}
+
+#root .fx-view-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--fx-halo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #root .fx-view-btn:hover {
+    background: rgba(11, 11, 12, 0.72);
+  }
+}
+
+@media (max-width: 900px) {
+  #root .fx-view-btn {
+    right: 8px;
+    bottom: 8px;
+    width: 34px;
+    height: 34px;
+  }
+}
+
+html.fx-viewer-open,
+html.fx-viewer-open body {
+  overflow: hidden;
+}
+
+.fx-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 3500;
+  background: #050505;
+  animation: fxViewerIn 220ms var(--fx-ease-out) both;
+  overscroll-behavior: none;
+}
+
+.fx-viewer.is-leaving {
+  animation: fxViewerOut 180ms var(--fx-ease-out) both;
+}
+
+@keyframes fxViewerIn {
+  from { opacity: 0; }
+}
+
+@keyframes fxViewerOut {
+  to { opacity: 0; }
+}
+
+.fx-viewer__stage {
+  position: absolute;
+  inset: calc(56px + env(safe-area-inset-top, 0px)) 12px calc(44px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  touch-action: none;
+  cursor: zoom-in;
+}
+
+.fx-viewer.is-zoomed .fx-viewer__stage {
+  cursor: grab;
+}
+
+.fx-viewer__img {
+  display: block;
+  max-width: none;
+  transform-origin: center;
+  will-change: transform;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  box-shadow: 0 0 0 1px rgba(237, 235, 230, 0.08);
+}
+
+.fx-viewer__close {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top, 0px));
+  right: calc(10px + env(safe-area-inset-right, 0px));
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid rgba(237, 235, 230, 0.22);
+  border-radius: 50%;
+  background: rgba(20, 20, 22, 0.7);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: var(--fx-cream);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: transform 140ms var(--fx-ease-out);
+}
+
+.fx-viewer__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+.fx-viewer__close:active {
+  transform: scale(0.92);
+}
+
+.fx-viewer__close:focus-visible {
+  outline: none;
+  box-shadow: var(--fx-halo);
+}
+
+.fx-viewer__hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  z-index: 2;
+  margin: 0;
+  color: rgba(237, 235, 230, 0.55);
+  font: 500 11px/1 var(--fx-font-ui);
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  pointer-events: none;
+  transition: opacity 200ms var(--fx-ease-out);
+}
+
+.fx-viewer.is-zoomed .fx-viewer__hint {
+  opacity: 0;
+}
+
+.fx-viewer__mouse {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-viewer__touch {
+    display: none;
+  }
+
+  .fx-viewer__mouse {
+    display: inline;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-viewer,
+  .fx-viewer.is-leaving {
+    animation: none;
+  }
+}

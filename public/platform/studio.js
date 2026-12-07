@@ -145,6 +145,184 @@ function mountStage() {
   row.append(account);
 }
 
+// ───────────── Full view: the poster alone on the whole screen, to look at its small marks ─────────────
+
+const CANVAS = '#root>div>div:last-child>div[style*="line-height: 0"]>canvas';
+
+// A corner button on the poster itself. It sits beside the canvas, so pressing it never places a zone.
+function mountView() {
+  const canvas = $(CANVAS);
+  const frame = canvas?.parentElement;
+  if (!frame || frame.querySelector(':scope > .fx-view-btn')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'fx-view-btn';
+  btn.setAttribute('aria-label', 'View full screen');
+  btn.title = 'View full screen';
+  btn.innerHTML = String(icon.expand());
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    openViewer(btn);
+  });
+  frame.append(btn);
+}
+
+function openViewer(from) {
+  const canvas = $(CANVAS);
+  if (!canvas || !canvas.width || $('.fx-viewer')) return;
+  canvas.toBlob((blob) => {
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const W = canvas.width;
+    const H = canvas.height;
+    const layer = document.createElement('div');
+    layer.className = 'fx-viewer';
+    layer.setAttribute('role', 'dialog');
+    layer.setAttribute('aria-modal', 'true');
+    layer.setAttribute('aria-label', 'Poster, full screen');
+    layer.innerHTML = String(h`
+      <div class="fx-viewer__stage"><img class="fx-viewer__img" src="${url}" alt="Your poster" width="${W}" height="${H}" draggable="false"></div>
+      <button class="fx-viewer__close" type="button" aria-label="Close">${icon.close()}</button>
+      <p class="fx-viewer__hint" aria-hidden="true"><span class="fx-viewer__touch">Pinch or double-tap to zoom</span><span class="fx-viewer__mouse">Scroll or double-click to zoom</span> · ${sizeLabel(W, H)}</p>`);
+    document.body.append(layer);
+    document.documentElement.classList.add('fx-viewer-open');
+
+    const stage = $('.fx-viewer__stage', layer);
+    const img = $('.fx-viewer__img', layer);
+    const MAX = Math.max(4, Math.min(12, (Math.max(W, H) / Math.max(innerWidth, innerHeight)) * 3));
+    // s: zoom on top of the fitted size; x, y: shift of the picture's centre from the screen's centre.
+    let s = 1;
+    let x = 0;
+    let y = 0;
+    let fit = 1;
+
+    const layout = () => {
+      fit = Math.min(stage.clientWidth / W, stage.clientHeight / H);
+      img.style.width = `${W * fit}px`;
+      img.style.height = `${H * fit}px`;
+      clamp();
+      paint();
+    };
+    function clamp() {
+      s = Math.min(MAX, Math.max(1, s));
+      const mx = Math.max(0, (W * fit * s - stage.clientWidth) / 2);
+      const my = Math.max(0, (H * fit * s - stage.clientHeight) / 2);
+      x = Math.min(mx, Math.max(-mx, x));
+      y = Math.min(my, Math.max(-my, y));
+    }
+    function paint(animate = false) {
+      img.style.transition = animate ? 'transform 320ms cubic-bezier(0.23, 1, 0.32, 1)' : 'none';
+      img.style.transform = `translate(${x}px, ${y}px) scale(${s})`;
+      layer.classList.toggle('is-zoomed', s > 1.01);
+    }
+    // Zoom to `next`, keeping the point under (px, py) (screen coordinates) where it is.
+    function zoomAt(next, px, py, animate = false) {
+      const r = stage.getBoundingClientRect();
+      const cx = px - r.left - r.width / 2;
+      const cy = py - r.top - r.height / 2;
+      const k = Math.min(MAX, Math.max(1, next)) / s;
+      x = cx - (cx - x) * k;
+      y = cy - (cy - y) * k;
+      s *= k;
+      clamp();
+      paint(animate);
+    }
+
+    const pointers = new Map();
+    let pinch = null;
+    let lastTap = { t: 0, x: 0, y: 0 };
+    let down = null;
+    stage.addEventListener('pointerdown', (e) => {
+      stage.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pointers.size === 1) down = { x: e.clientX, y: e.clientY, t: performance.now(), moved: false };
+      if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, s, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+        if (down) down.moved = true;
+      }
+    });
+    stage.addEventListener('pointermove', (e) => {
+      const p = pointers.get(e.pointerId);
+      if (!p) return;
+      const dx = e.clientX - p.x;
+      const dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) down.moved = true;
+      if (pointers.size >= 2 && pinch) {
+        const [a, b] = [...pointers.values()];
+        const mx = (a.x + b.x) / 2;
+        const my = (a.y + b.y) / 2;
+        // Pan with the fingers' midpoint, then zoom around it.
+        x += mx - pinch.mx;
+        y += my - pinch.my;
+        pinch.mx = mx;
+        pinch.my = my;
+        zoomAt((pinch.s * Math.hypot(a.x - b.x, a.y - b.y)) / pinch.d, mx, my);
+      } else if (pointers.size === 1 && s > 1) {
+        x += dx;
+        y += dy;
+        clamp();
+        paint();
+      }
+    });
+    const lift = (e) => {
+      if (!pointers.delete(e.pointerId)) return;
+      if (pointers.size < 2) pinch = null;
+      if (pointers.size === 0 && down) {
+        const now = performance.now();
+        if (!down.moved && now - down.t < 300) {
+          if (now - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+            // Double tap: in to 2.5× at that point, or back out.
+            if (s > 1.01) {
+              s = 1;
+              x = 0;
+              y = 0;
+              paint(true);
+            } else zoomAt(2.5, e.clientX, e.clientY, true);
+            lastTap = { t: 0, x: 0, y: 0 };
+          } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+        }
+        down = null;
+      }
+    };
+    stage.addEventListener('pointerup', lift);
+    stage.addEventListener('pointercancel', lift);
+    stage.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      zoomAt(s * Math.exp(-e.deltaY * 0.0022), e.clientX, e.clientY);
+    }, { passive: false });
+    // Safari's own pinch would zoom the page under the viewer.
+    const stopGesture = (e) => e.preventDefault();
+    layer.addEventListener('gesturestart', stopGesture);
+    layer.addEventListener('gesturechange', stopGesture);
+
+    const onKey = (e) => {
+      if (e.key === 'Escape') close();
+    };
+    const onResize = () => layout();
+    document.addEventListener('keydown', onKey);
+    addEventListener('resize', onResize);
+    $('.fx-viewer__close', layer).addEventListener('click', close);
+
+    function close() {
+      document.removeEventListener('keydown', onKey);
+      removeEventListener('resize', onResize);
+      document.documentElement.classList.remove('fx-viewer-open');
+      layer.classList.add('is-leaving');
+      setTimeout(() => {
+        layer.remove();
+        URL.revokeObjectURL(url);
+      }, 200);
+      from?.focus({ preventScroll: true });
+    }
+
+    layout();
+    $('.fx-viewer__close', layer).focus({ preventScroll: true });
+  }, 'image/png');
+}
+
 // React replaces the static snapshot when it starts, and may redraw later: put the controls back.
 let queued = false;
 new MutationObserver(() => {
@@ -153,6 +331,7 @@ new MutationObserver(() => {
   requestAnimationFrame(() => {
     queued = false;
     mountStage();
+    mountView();
   });
 }).observe($('#root') || document.body, { childList: true, subtree: true });
 
@@ -650,6 +829,7 @@ function success(body, sheet, work) {
 
 paintWelcome();
 mountStage();
+mountView();
 
 const params = new URLSearchParams(location.search);
 if (params.has('goodbye')) {
