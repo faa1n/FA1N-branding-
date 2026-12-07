@@ -53,6 +53,9 @@ const svg = (body, extra = '') =>
   raw(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false" ${extra}>${body}</svg>`);
 
 export const icon = {
+  // The like: a faceted heart, all straight edges and mitred corners, in the same drawn-with-a-ruler language
+  // as the posters.
+  heart: () => svg('<path d="M12 20.5L3 11.5V6.5L6.5 3h3L12 5.5 14.5 3h3L21 6.5v5z" stroke-linejoin="miter" stroke-miterlimit="8"/>'),
   star: () => svg('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'),
   arrow: () => svg('<path d="M4 12h15M13 6l6 6-6 6"/>'),
   back: () => svg('<path d="M15 5l-7 7 7 7"/>'),
@@ -704,7 +707,6 @@ export function tile(work, index, { showAuthor = false, showBadge = false } = {}
         <span class="fx-tile__art" style="--w:${fit.w};--h:${fit.h};--tone:${work.tone || '#1c1c1e'}">
           ${tileImage(work, work.title)}
         </span>
-        <span class="fx-tile__likes${work.liked ? ' is-liked' : ''}" aria-label="${plural(work.likes, 'appreciation', 'appreciations')}">${icon.star()}${formatCount(work.likes)}</span>
       </span>
       <span class="fx-tile__meta">
         <span class="fx-tile__num">${n}</span>

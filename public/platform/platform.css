@@ -1401,33 +1401,6 @@ select.fx-select option {
   text-transform: uppercase;
 }
 
-.fx-tile__likes {
-  position: absolute;
-  right: 12px;
-  bottom: 12px;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px 6px 8px;
-  border-radius: 999px;
-  background: rgba(11, 11, 12, 0.55);
-  color: var(--fx-cream);
-  font: 700 11px/1 var(--fx-font-brand);
-  font-variant-numeric: tabular-nums;
-  opacity: 0;
-  transform: translateY(4px);
-  transition: opacity 220ms var(--fx-ease-out), transform 360ms var(--fx-spring);
-}
-
-.fx-tile__likes svg {
-  width: 12px;
-  height: 12px;
-}
-
-.fx-tile__likes.is-liked svg {
-  fill: currentColor;
-}
-
 @media (hover: hover) and (pointer: fine) {
   .fx-tile:hover .fx-tile__mat {
     border-color: var(--fx-hair-2);
@@ -1441,18 +1414,6 @@ select.fx-select option {
   .fx-tile:hover .fx-tile__art::before {
     inset: -11px;
     border-color: rgba(237, 235, 230, 0.42);
-  }
-
-  .fx-tile:hover .fx-tile__likes {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@media (hover: none) {
-  .fx-tile__likes {
-    opacity: 1;
-    transform: none;
   }
 }
 
@@ -2039,16 +2000,90 @@ select.fx-select option {
   flex: 1 1 auto;
 }
 
-.fx-appreciate svg {
-  transition: transform 420ms var(--fx-spring);
+/* The like, under the poster: a square-cornered hairline frame, the faceted heart and a measured count.
+   Liked, the heart fills cream; the press gives a short, firm pop. */
+.fx-work__stage {
+  grid-auto-flow: row;
+  align-content: center;
+  row-gap: 72px; /* clears the size label, which hangs 46px under the poster */
 }
 
-.fx-appreciate[aria-pressed="true"] svg {
+.fx-work__like {
+  display: flex;
+  justify-content: center;
+}
+
+.fx-like {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  padding: 0 20px 0 16px;
+  border: 1px solid var(--fx-hair-2);
+  border-radius: 0;
+  background: rgba(11, 11, 12, 0.35);
+  color: var(--fx-cream);
+  font: 700 13px/1 var(--fx-font-brand);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: border-color 200ms var(--fx-ease-out), background-color 200ms var(--fx-ease-out), transform 160ms var(--fx-ease-out);
+}
+
+.fx-like svg {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.6;
+  transition: transform 420ms var(--fx-spring), fill 160ms var(--fx-ease-out);
+}
+
+.fx-like[aria-pressed="true"] {
+  border-color: rgba(237, 235, 230, 0.42);
+}
+
+.fx-like[aria-pressed="true"] svg {
   fill: currentColor;
 }
 
-.fx-appreciate.is-popping svg {
-  transform: scale(1.35) rotate(18deg);
+.fx-like:active:not(:disabled) {
+  transform: scale(0.96);
+  transition-duration: 100ms;
+}
+
+.fx-like.is-popping svg {
+  transform: scale(1.3);
+}
+
+.fx-like:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.fx-like:focus-visible {
+  outline: none;
+  box-shadow: var(--fx-halo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-like:hover:not(:disabled) {
+    border-color: rgba(237, 235, 230, 0.42);
+    background: rgba(237, 235, 230, 0.05);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-like,
+  .fx-like svg {
+    transition: none;
+  }
+
+  .fx-like.is-popping svg {
+    transform: none;
+  }
 }
 
 .fx-owner {
@@ -4385,10 +4420,6 @@ p.fx-email-status::before {
     padding: 0 14px;
   }
 
-  .fx-workbar .fx-appreciate {
-    flex: 1.5 1 0;
-  }
-
   .has-workbar {
     box-sizing: border-box;
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
@@ -4436,17 +4467,6 @@ p.fx-email-status::before {
   }
 }
 
-/* The narrowest phones: the star and the count say it; the word stays for screen readers */
-@media (max-width: 360px) {
-  .fx-workbar .fx-appreciate > span:first-of-type {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-}
 
 /* ═════════════ Phones: a profile ═════════════
    The portrait sits beside the name, the four figures share one line of the ruler and the featured work

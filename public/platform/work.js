@@ -10,6 +10,7 @@ import {
   getMe,
   h,
   icon,
+  raw,
   initPage,
   loadImage,
   openSheet,
@@ -41,10 +42,13 @@ function followButton() {
     : h`<button class="fx-btn fx-btn--sm" type="button" data-follow aria-pressed="false">${icon.plus()}Follow</button>`;
 }
 
-function appreciateButton() {
-  const { work } = state;
-  return h`<button class="fx-btn fx-btn--primary fx-appreciate" type="button" data-like aria-pressed="${work.liked ? 'true' : 'false'}">
-    ${icon.star()}<span>${work.liked ? 'Appreciated' : 'Appreciate'}</span><span class="fx-measure" data-likes>${formatCount(work.likes)}</span></button>`;
+// The like sits under the poster and nowhere else: a sharp heart and the count. The author sees the count but
+// cannot like their own work.
+function likeButton() {
+  const { work, viewer } = state;
+  const label = viewer.isOwner ? `${work.likes} likes` : work.liked ? 'Unlike' : 'Like';
+  return h`<button class="fx-like" type="button" ${viewer.isOwner ? raw('disabled') : raw('data-like')} aria-pressed="${work.liked ? 'true' : 'false'}" aria-label="${label}">
+    ${icon.heart()}<span class="fx-like__count" data-likes>${formatCount(work.likes)}</span></button>`;
 }
 
 function render() {
@@ -58,6 +62,7 @@ function render() {
         <figure class="fx-art" style="--ratio:${work.width / work.height};--tone:${work.tone || '#1c1c1e'}" data-size="${sizeLabel(work.width, work.height)}">
           <img src="${work.images.display}" alt="${work.title}, a poster by ${a.displayName}" decoding="async" fetchpriority="high" width="${work.width}" height="${work.height}">
         </figure>
+        <div class="fx-work__like">${likeButton()}</div>
       </div>
       <aside>
         <div class="fx-panel fx-work__panel">
@@ -77,10 +82,8 @@ function render() {
             <div><dt>Size</dt><dd>${sizeLabel(work.width, work.height)}</dd></div>
             <div><dt>Published</dt><dd>${formatDate(work.createdAt)}</dd></div>
             <div><dt>Views</dt><dd>${formatCount(work.views)}</dd></div>
-            <div><dt>Appreciations</dt><dd data-likes-fact>${formatCount(work.likes)}</dd></div>
           </dl>
           <div class="fx-actions">
-            ${viewer.isOwner ? '' : appreciateButton()}
             <button class="fx-btn" type="button" data-share>${icon.share()}Share</button>
             <a class="fx-btn" href="/p/${work.id}/download" download>${icon.download()}PNG</a>
           </div>
@@ -128,7 +131,6 @@ function renderBar() {
     document.body.classList.add('has-workbar');
   }
   bar.innerHTML = String(h`
-    ${viewer.isOwner ? '' : appreciateButton()}
     <button class="fx-btn" type="button" data-share>${icon.share()}<span>Share</span></button>
     <button class="fx-btn" type="button" data-save>${icon.download()}<span>Save</span></button>`);
 }
@@ -208,7 +210,7 @@ function paintLike(on, pop = on) {
   const { work } = state;
   document.querySelectorAll('[data-like]').forEach((btn) => {
     btn.setAttribute('aria-pressed', String(on));
-    btn.querySelector('span').textContent = on ? 'Appreciated' : 'Appreciate';
+    btn.setAttribute('aria-label', on ? 'Unlike' : 'Like');
     $('[data-likes]', btn).textContent = formatCount(work.likes);
     if (pop) {
       btn.classList.remove('is-popping');
@@ -217,8 +219,6 @@ function paintLike(on, pop = on) {
       setTimeout(() => btn.classList.remove('is-popping'), 420);
     }
   });
-  const fact = $('[data-likes-fact]', root);
-  if (fact) fact.textContent = formatCount(work.likes);
 }
 
 // Phones: Save hands the PNG itself to the share sheet, where "Save Image" puts it in Photos.
