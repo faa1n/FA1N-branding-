@@ -31,8 +31,8 @@ function pin(work, index) {
     <a class="fx-pin" href="${work.url}" style="--ratio:${work.width / work.height};--tone:${work.tone || '#1c1c1e'};--i:${index % 12}" data-id="${work.id}">
       <span class="fx-pin__art">${pinImage(work)}</span>
       <span class="fx-pin__meta">
-        <span class="fx-pin__title">${work.title}</span>
-        ${a ? h`<span class="fx-pin__by">${avatar(a, 'xs')}<span>${a.displayName}</span></span>` : ''}
+        <span class="fx-pin__title" translate="no">${work.title}</span>
+        ${a ? h`<span class="fx-pin__by">${avatar(a, 'xs')}<span translate="no">${a.displayName}</span></span>` : ''}
       </span>
     </a>`;
 }

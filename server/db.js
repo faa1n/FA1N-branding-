@@ -153,6 +153,10 @@ const MIGRATIONS = [
   ALTER TABLE users ADD COLUMN has_password INTEGER NOT NULL DEFAULT 1;
   CREATE UNIQUE INDEX users_google ON users(google_sub) WHERE google_sub IS NOT NULL;
   `,
+  // 6: the language a person reads the site in ('en' or 'ar'), so the e-mails we send them match it.
+  `
+  ALTER TABLE users ADD COLUMN lang TEXT;
+  `,
 ];
 
 export function openDatabase(file = path.join(config.dataDir, 'fa1n.db')) {

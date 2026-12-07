@@ -16,6 +16,9 @@ import {
   h,
   humanCheck,
   icon,
+  isAr,
+  switchLanguage,
+  t,
   needsConfirmation,
   onMe,
   openSheet,
@@ -138,8 +141,24 @@ function mountStage() {
   account.className = 'fx-stage-account';
   paintStageAccount(account);
 
+  // The other language, a round button like Explore. Its label is in that language.
+  // A link-styled control: the row's own <button> rules belong to the editor's Download button.
+  const language = document.createElement('a');
+  language.href = '#';
+  language.setAttribute('role', 'button');
+  language.className = 'fx-stage-lang';
+  language.setAttribute('translate', 'no');
+  language.lang = isAr ? 'en' : 'ar';
+  language.setAttribute('aria-label', isAr ? 'English' : 'العربية');
+  language.textContent = isAr ? 'EN' : 'ع';
+  language.addEventListener('click', (e) => {
+    e.preventDefault();
+    switchLanguage(isAr ? 'en' : 'ar');
+  });
+
   const download = Array.from(row.children).find((n) => n.tagName === 'BUTTON');
   row.prepend(explore);
+  row.prepend(language);
   if (download) download.before(publish);
   else row.append(publish);
   row.append(account);

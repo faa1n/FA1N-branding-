@@ -11,6 +11,7 @@ import { createPages, renderNotFound, renderPage } from './pages.js';
 import { createRepo } from './repo.js';
 import { mediaHeaders, securityHeaders } from './security.js';
 import { HttpError } from './util.js';
+import { pickLang } from './i18n.js';
 
 export function createApp({ db }) {
   const repo = createRepo(db);
@@ -34,6 +35,12 @@ export function createApp({ db }) {
     if (req.hostname === twin && (req.method === 'GET' || req.method === 'HEAD')) {
       return res.redirect(301, `${config.publicOrigin}${req.originalUrl}`);
     }
+    next();
+  });
+
+  // The language this visitor reads: their saved choice, or their browser's.
+  app.use((req, res, next) => {
+    req.lang = pickLang(req);
     next();
   });
 

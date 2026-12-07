@@ -11,6 +11,7 @@ import { mediaHeaders } from './security.js';
 import { analyticsName, analyticsTag, turnstileEnabled } from './thirdparty.js';
 import { googleEnabled } from './google.js';
 import { escapeHtml, safeNext, scriptJson, sha256 } from './util.js';
+import { translateHtml, tr } from './i18n.js';
 
 const templates = new Map();
 
@@ -29,10 +30,18 @@ function clip(text, max) {
   return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
 }
 
+// An Arabic page uses its own file when there is one (terms.ar.html); otherwise the English file, translated.
+function pageFile(file, lang) {
+  if (lang !== 'ar') return file;
+  const ar = file.replace(/\.html$/, '.ar.html');
+  return fs.existsSync(path.join(config.publicDir, ar)) ? ar : file;
+}
+
 export function renderPage(req, res, file, opts = {}) {
-  const title = opts.title || `${config.siteName} · Photo to geometric poster generator`;
+  const lang = req.lang === 'ar' ? 'ar' : 'en';
+  const title = tr(lang, opts.title || `${config.siteName} · Photo to geometric poster generator`);
   const description = clip(
-    opts.description || 'Turn your photo into a measured geometric poster, then publish it to your own portfolio for anyone to see.',
+    tr(lang, opts.description || 'Turn your photo into a measured geometric poster, then publish it to your own portfolio for anyone to see.'),
     200,
   );
   const url = abs(opts.path || req.path);
@@ -41,7 +50,8 @@ export function renderPage(req, res, file, opts = {}) {
   const head = [
     `<meta property="og:site_name" content="${escapeHtml(config.siteName)}">`,
     `<meta property="og:type" content="${opts.ogType || 'website'}">`,
-    `<meta property="og:title" content="${escapeHtml(opts.ogTitle || title)}">`,
+    `<meta property="og:title" content="${escapeHtml(opts.ogTitle ? tr(lang, opts.ogTitle) : title)}">`,
+    `<meta property="og:locale" content="${lang === 'ar' ? 'ar_AR' : 'en_US'}">`,
     `<meta property="og:description" content="${escapeHtml(description)}">`,
     `<meta property="og:url" content="${escapeHtml(url)}">`,
     `<meta property="og:image" content="${escapeHtml(image)}">`,
@@ -68,6 +78,7 @@ export function renderPage(req, res, file, opts = {}) {
         confirmEmail: config.verifyEmail,
         turnstile: turnstileEnabled() ? config.turnstile.siteKey : null,
         google: googleEnabled(),
+        lang,
       },
       page: opts.page || null,
     })}</script>`,
@@ -79,11 +90,12 @@ export function renderPage(req, res, file, opts = {}) {
 
   // <!--if:name-->…<!--/if:name--> keeps a passage only when that feature is on (the privacy page uses it).
   const features = { analytics: Boolean(analyticsName()), turnstile: turnstileEnabled(), confirm: config.verifyEmail };
-  let html = template(file)
+  let html = template(pageFile(file, lang))
     .replace(/<!--if:(\w+)-->([\s\S]*?)<!--\/if:\1-->/g, (m, key, inner) => (features[key] ? inner : ''))
     .replaceAll('{{analytics}}', () => escapeHtml(analyticsName()))
     .replaceAll('{{title}}', () => escapeHtml(title))
     .replaceAll('{{description}}', () => escapeHtml(description));
+  if (lang === 'ar') html = translateHtml(html);
   html = html.includes('<!--fx:head-->')
     ? html.replace('<!--fx:head-->', () => head)
     : html.replace('</head>', () => `  ${head}\n</head>`);
@@ -158,7 +170,7 @@ export function createPages({ repo }) {
     const data = workPayload(repo, row, req.user, req.ip);
     const w = data.work;
     renderPage(req, res, 'work.html', {
-      title: `${w.title} by ${w.author.displayName} · ${name}`,
+      title: `${tr(req.lang, '{title} by {name}', { title: w.title, name: w.author.displayName })} · ${name}`,
       description: w.caption || `A ${w.width} × ${w.height} px poster by ${w.author.displayName} (@${w.author.username}), made with ${name}.`,
       ogType: 'article',
       ...shareImage(w),
@@ -234,7 +246,7 @@ export function createPages({ repo }) {
     const token = typeof req.query.token === 'string' ? req.query.token : '';
     const user = token.length > 20 && token.length < 100 ? repo.userByEmailToken(token) : null;
     renderPage(req, res, 'auth.html', {
-      title: `E-mail settings · ${name}`,
+      title: `${tr(req.lang, 'E-mail settings')} · ${name}`,
       noindex: true,
       analytics: false,
       page: { unsubscribe: { valid: Boolean(user), on: Boolean(user?.notify_email), email: user ? user.email.replace(/^(.).*(@.*)$/, '$1…$2') : null } },
@@ -253,9 +265,9 @@ export function createPages({ repo }) {
     renderPage(req, res, 'admin.html', { title: `Moderation · ${name}`, noindex: true });
   });
 
-  pages.get('/terms', (req, res) => renderPage(req, res, 'terms.html', { title: `Terms · ${name}`, description: `The rules for publishing on ${name}.` }));
+  pages.get('/terms', (req, res) => renderPage(req, res, 'terms.html', { title: `Terms · ${name}`, description: tr(req.lang, 'The rules for publishing on {name}.', { name }) }));
   pages.get('/privacy', (req, res) =>
-    renderPage(req, res, 'privacy.html', { title: `Privacy · ${name}`, description: `What ${name} stores about you, and why.` }),
+    renderPage(req, res, 'privacy.html', { title: `Privacy · ${name}`, description: tr(req.lang, 'What {name} stores about you, and why.', { name }) }),
   );
 
   pages.get('/me', (req, res) => res.redirect(302, req.user ? `/@${req.user.username}` : '/signin?next=/me'));

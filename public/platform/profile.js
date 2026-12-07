@@ -20,6 +20,7 @@ import {
   signInUrl,
   sizeLabel,
   site,
+  t,
   timeAgo,
   toast,
 } from './core.js';
@@ -73,8 +74,8 @@ function post(w, i, isSelf) {
       <a class="fx-post__open" href="${w.url}">View work${icon.arrow()}</a>
     </div>
     <div class="fx-post__text">
-      <h3 class="fx-post__title">${w.title}</h3>
-      ${w.caption ? h`<p class="fx-post__caption">${w.caption}</p>` : ''}
+      <h3 class="fx-post__title" translate="no">${w.title}</h3>
+      ${w.caption ? h`<p class="fx-post__caption" translate="no">${w.caption}</p>` : ''}
       <p class="fx-post__when">${isSelf && w.visibility === 'unlisted' ? 'Unlisted · ' : ''}<time datetime="${w.createdAt}">${timeAgo(w.createdAt)}</time></p>
     </div>
   </article>`;
@@ -92,7 +93,7 @@ function openFeed(index, data, { push = true } = {}) {
   layer.innerHTML = String(h`
     <header class="fx-feed__bar">
       <button class="fx-feed__back" type="button" aria-label="Back to the profile">${icon.back()}</button>
-      <div class="fx-feed__who">${avatar(user, 'xs')}<span><strong>${user.displayName}</strong><small>Works</small></span></div>
+      <div class="fx-feed__who">${avatar(user, 'xs')}<span><strong translate="no">${user.displayName}</strong><small>Works</small></span></div>
     </header>
     <div class="fx-feed__list">${loaded.map((w, i) => post(w, i, viewer.isSelf))}</div>
     <div class="fx-feed__end" aria-hidden="true"></div>`);
@@ -224,8 +225,8 @@ function featured(w) {
       </div>
       <div class="fx-featured__text">
         <p class="fx-eyebrow">Featured work</p>
-        <h2 class="fx-title" id="featured-title">${w.title}</h2>
-        ${w.caption ? h`<p class="fx-caption">${w.caption}</p>` : ''}
+        <h2 class="fx-title" id="featured-title" translate="no">${w.title}</h2>
+        ${w.caption ? h`<p class="fx-caption" translate="no">${w.caption}</p>` : ''}
         <dl class="fx-facts">
           <div><dt>Size</dt><dd>${sizeLabel(w.width, w.height)}</dd></div>
           <div><dt>Published</dt><dd>${formatDate(w.createdAt)}</dd></div>
@@ -273,20 +274,20 @@ function render(data) {
     <section class="fx-profile-head">
       <span class="fx-orbit">${avatar(user, 'xl')}</span>
       <div class="fx-profile-id">
-        <p class="fx-handle">@${user.username}${user.role === 'admin' ? h` <span class="fx-badge">Team</span>` : ''}</p>
-        <h1 class="fx-display">${user.displayName}</h1>
+        <p class="fx-handle" translate="no">@${user.username}${user.role === 'admin' ? h` <span class="fx-badge">Team</span>` : ''}</p>
+        <h1 class="fx-display" translate="no">${user.displayName}</h1>
         ${user.bio
-          ? h`<p class="fx-bio">${user.bio}</p>`
+          ? h`<p class="fx-bio" translate="no">${user.bio}</p>`
           : viewer.isSelf
             ? h`<p class="fx-bio fx-hint">Say who you are in a line or two. <a class="fx-link" href="/settings">Add a bio</a></p>`
             : ''}
         <ul class="fx-meta-row">
-          ${user.location ? h`<li>${icon.mapPin()}<span>${user.location}</span></li>` : ''}
-          ${user.website ? h`<li>${icon.globe()}<a href="${safeUrl(user.website)}" target="_blank" rel="noopener nofollow ugc">${prettyUrl(user.website)}</a></li>` : ''}
+          ${user.location ? h`<li>${icon.mapPin()}<span translate="no">${user.location}</span></li>` : ''}
+          ${user.website ? h`<li>${icon.globe()}<a href="${safeUrl(user.website)}" target="_blank" rel="noopener nofollow ugc" translate="no">${prettyUrl(user.website)}</a></li>` : ''}
           <li>${icon.calendar()}<span>Joined ${formatDate(user.createdAt, 'month')}</span></li>
         </ul>
         ${user.links?.length
-          ? h`<ul class="fx-social" aria-label="${user.displayName} elsewhere">
+          ? h`<ul class="fx-social" aria-label="${t('{name} elsewhere', { name: user.displayName })}" translate="no">
               ${user.links.map(
                 (l) => h`<li><a href="${safeUrl(l.url)}" target="_blank" rel="me noopener nofollow ugc" title="@${l.handle} on ${l.label}">${l.label}${icon.arrowUpRight()}</a></li>`,
               )}
@@ -373,7 +374,7 @@ function wire(data) {
     openFeed(Number(c.dataset.index), data);
   });
 
-  $('[data-share]', root)?.addEventListener('click', () => share({ url: `/@${user.username}`, title: `${user.displayName} on ${site.name}` }));
+  $('[data-share]', root)?.addEventListener('click', () => share({ url: `/@${user.username}`, title: t('{name} on {site}', { name: user.displayName, site: site.name }) }));
 
   // Collections filter the Index in place; the address keeps the choice so it can be shared.
   $('.fx-collections', root)?.addEventListener('click', (e) => {

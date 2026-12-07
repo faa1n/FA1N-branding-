@@ -1096,3 +1096,48 @@ describe('e-mail addresses', () => {
     assert.match(res.data.error.fields.email, /Throwaway/);
   });
 });
+
+describe('Arabic', () => {
+  test('the browser language picks the site language, and a saved choice wins', async () => {
+    const { langFromHeader } = await import('../server/i18n.js');
+    assert.equal(langFromHeader('ar-SY,ar;q=0.9,en;q=0.8'), 'ar');
+    assert.equal(langFromHeader('en-US,en;q=0.9,ar;q=0.8'), 'en');
+    assert.equal(langFromHeader('fr-FR,fr;q=0.9,ar;q=0.5'), 'ar', 'the first language we have');
+    assert.equal(langFromHeader('fr-FR'), 'en');
+    assert.equal(langFromHeader(''), 'en');
+
+    const arabic = await client(base).get('/explore', { headers: { 'accept-language': 'ar' }, origin: false });
+    assert.match(arabic.data, /<html lang="ar" dir="rtl"/);
+    assert.match(arabic.data, /<title>استكشف · /);
+
+    const chosen = await client(base).get('/explore', { headers: { 'accept-language': 'ar', cookie: 'fa1n_lang=en' }, origin: false });
+    assert.match(chosen.data, /<html lang="en"/);
+    assert.doesNotMatch(chosen.data, /dir="rtl"/);
+
+    const terms = await client(base).get('/terms', { headers: { cookie: 'fa1n_lang=ar' }, origin: false });
+    assert.match(terms.data, /<html lang="ar" dir="rtl"/);
+    assert.match(terms.data, /الشروط/);
+  });
+
+  test('an account keeps its language, and its e-mails are written in it', async () => {
+    const c = client(base);
+    const res = await c.post('/api/auth/signup', {
+      json: { email: 'arabicreader@example.com', username: 'arabicreader', displayName: 'Arabic reader', password: 'correct horse battery' },
+      headers: { 'accept-language': 'ar' },
+    });
+    assert.equal(res.status, 201);
+    assert.equal((await c.get('/api/auth/me')).data.user.lang, 'ar');
+    const mail = outbox.findLast((m) => m.to === 'arabicreader@example.com');
+    assert.match(mail.subject, /أكّد|تأكيد/);
+
+    assert.equal((await c.patch('/api/me/preferences', { json: { lang: 'en' } })).status, 200);
+    assert.equal((await c.get('/api/auth/me')).data.user.lang, 'en');
+  });
+
+  test('every Arabic sentence keeps the {names} its English one fills in', async () => {
+    const { words } = await import('../public/platform/i18n/ar.js');
+    for (const [en, ar] of Object.entries(words)) {
+      for (const name of en.match(/\{\w+\}/g) || []) assert.ok(ar.includes(name), `${en} → ${ar} is missing ${name}`);
+    }
+  });
+});

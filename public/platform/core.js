@@ -1,6 +1,10 @@
 // Shared front-end for every page: talking to the server, the account, the top bar, dialogs, toasts,
 // gallery tiles and image helpers. No framework: plain modules the browser loads directly.
 
+import { countOf, isAr, locale, setLang, t } from './i18n.js';
+
+export { isAr, t } from './i18n.js';
+
 const BOOT = window.__FA1N__ || {};
 export const site = BOOT.site || { name: 'FA1N', sign: '', url: location.origin, signups: true };
 export const page = BOOT.page || null;
@@ -58,9 +62,10 @@ export const icon = {
   // as the posters.
   heart: () => svg('<path d="M12 20.5L3 11.5V6.5L6.5 3h3L12 5.5 14.5 3h3L21 6.5v5z" stroke-linejoin="miter" stroke-miterlimit="8"/>'),
   star: () => svg('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'),
-  arrow: () => svg('<path d="M4 12h15M13 6l6 6-6 6"/>'),
-  back: () => svg('<path d="M15 5l-7 7 7 7"/>'),
-  arrowUpRight: () => svg('<path d="M7 17L17 7M8 7h9v9"/>'),
+  // Arrows that point along the reading direction carry fx-dir: they turn round on Arabic pages.
+  arrow: () => svg('<path d="M4 12h15M13 6l6 6-6 6"/>', 'class="fx-dir"'),
+  back: () => svg('<path d="M15 5l-7 7 7 7"/>', 'class="fx-dir"'),
+  arrowUpRight: () => svg('<path d="M7 17L17 7M8 7h9v9"/>', 'class="fx-dir"'),
   download: () => svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
   share: () => svg('<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>'),
   plus: () => svg('<path d="M12 5v14M5 12h14"/>'),
@@ -405,19 +410,19 @@ export function watchUsername({ input, ok, err, nameInput = null, current = () =
 
 // ───────────── Formatting ─────────────
 
-const numberFmt = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 });
+const numberFmt = new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 });
 export const formatCount = (n) => numberFmt.format(Number(n) || 0);
-export const plural = (n, one, many) => `${formatCount(n)} ${Number(n) === 1 ? one : many}`;
+export const plural = (n, one, many) => countOf(n, one, many, formatCount(n));
 
 export function formatDate(iso, style = 'long') {
   const d = new Date(iso);
-  if (style === 'month') return d.toLocaleDateString('en', { month: 'long', year: 'numeric' });
-  return d.toLocaleDateString('en', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (style === 'month') return d.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+  return d.toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
 export function timeAgo(iso) {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return 'just now';
+  if (s < 60) return t('just now');
   const units = [
     ['year', 31536000],
     ['month', 2592000],
@@ -426,12 +431,13 @@ export function timeAgo(iso) {
     ['hour', 3600],
     ['minute', 60],
   ];
-  const rtf = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' });
   for (const [unit, size] of units) if (s >= size) return rtf.format(-Math.floor(s / size), unit);
-  return 'just now';
+  return t('just now');
 }
 
-export const sizeLabel = (w, h) => `${w} × ${h} px`;
+// In Arabic the numbers keep their order (width × height) inside an isolated left-to-right run.
+export const sizeLabel = (w, h) => (isAr ? `\u2066${w} × ${h}\u2069 بكسل` : `${w} × ${h} px`);
 
 export function initials(name) {
   const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
@@ -442,7 +448,7 @@ export function initials(name) {
 export function avatar(user, size = '') {
   const cls = `fx-avatar${size ? ` fx-avatar--${size}` : ''}`;
   if (user?.avatarUrl) return h`<span class="${cls}"><img src="${user.avatarUrl}" alt="" loading="lazy" decoding="async"></span>`;
-  return h`<span class="${cls}" aria-hidden="true">${initials(user?.displayName || user?.username)}</span>`;
+  return h`<span class="${cls}" aria-hidden="true" translate="no">${initials(user?.displayName || user?.username)}</span>`;
 }
 
 // ───────────── Toasts ─────────────
@@ -711,10 +717,10 @@ export function tile(work, index, { showAuthor = false, showBadge = false } = {}
       </span>
       <span class="fx-tile__meta">
         <span class="fx-tile__num">${n}</span>
-        <span class="fx-tile__title">${work.title}</span>
+        <span class="fx-tile__title" translate="no">${work.title}</span>
         <span class="fx-tile__size">${work.width}×${work.height}</span>
       </span>
-      ${showAuthor && work.author ? h`<span class="fx-tile__by">${avatar(work.author, 'xs')}<span>${work.author.displayName}</span></span>` : ''}
+      ${showAuthor && work.author ? h`<span class="fx-tile__by">${avatar(work.author, 'xs')}<span translate="no">${work.author.displayName}</span></span>` : ''}
     </a>`;
 }
 
@@ -889,20 +895,21 @@ export function accountMenu(anchor, { onSignOut } = {}) {
   menu.className = 'fx-menu';
   menu.setAttribute('role', 'menu');
   menu.innerHTML = String(h`
-    <div class="fx-menu__head">${avatar(user, 'md')}<div><b>${user.displayName}</b><small>@${user.username}</small></div></div>
+    <div class="fx-menu__head">${avatar(user, 'md')}<div translate="no"><b>${user.displayName}</b><small>@${user.username}</small></div></div>
     <a role="menuitem" href="/@${user.username}">${icon.user()}Your profile</a>
     <a role="menuitem" href="/">${icon.studio()}Studio</a>
     <a role="menuitem" href="/explore">${icon.compass()}Explore</a>
     <a role="menuitem" href="/notifications">${icon.bell()}Notifications${user.unreadNotifications
-      ? h`<span class="fx-menu__count fx-measure" aria-label="${formatCount(user.unreadNotifications)} new">${formatCount(user.unreadNotifications)}</span>`
+      ? h`<span class="fx-menu__count fx-measure" aria-label="${t('{n} new', { n: formatCount(user.unreadNotifications) })}">${formatCount(user.unreadNotifications)}</span>`
       : ''}</a>
     ${user.isAdmin
       ? h`<a role="menuitem" href="/admin">${icon.flag()}Moderation${user.openReports
-          ? h`<span class="fx-menu__count fx-measure" aria-label="${plural(user.openReports, 'report', 'reports')} waiting">${user.openReports}</span>`
+          ? h`<span class="fx-menu__count fx-measure" aria-label="${t('{n} waiting', { n: plural(user.openReports, 'report', 'reports') })}">${user.openReports}</span>`
           : ''}</a>`
       : ''}
     <a role="menuitem" href="/settings">${icon.settings()}Settings</a>
     ${installPrompt ? h`<button role="menuitem" type="button" data-install>${icon.download()}Install the app</button>` : ''}
+    ${languageItem()}
     <hr>
     <button role="menuitem" type="button" data-signout>${icon.logout()}Sign out</button>`);
   document.body.appendChild(menu);
@@ -921,6 +928,8 @@ export function accountMenu(anchor, { onSignOut } = {}) {
     prompt.prompt();
     await prompt.userChoice.catch(() => {});
   });
+
+  $('[data-lang]', menu)?.addEventListener('click', (e) => switchLanguage(e.currentTarget.dataset.lang));
 
   $('[data-signout]', menu).addEventListener('click', async () => {
     closeMenus();
@@ -970,11 +979,11 @@ export function accountChip(options = {}) {
   // or (for admins) reported works in Moderation.
   const waiting = user.isAdmin ? Number(user.openReports) || 0 : 0;
   const unread = options.bell ? 0 : Number(user.unreadNotifications) || 0;
-  const notes = [unread ? `${formatCount(unread)} new notification${unread === 1 ? '' : 's'}` : '', waiting ? `${plural(waiting, 'reported work', 'reported works')} to review` : '']
+  const notes = [unread ? plural(unread, 'new notification', 'new notifications') : '', waiting ? t('{n} to review', { n: plural(waiting, 'reported work', 'reported works') }) : '']
     .filter(Boolean)
-    .join(', ');
-  btn.setAttribute('aria-label', `Account: ${user.displayName}${notes ? `, ${notes}` : ''}`);
-  btn.innerHTML = String(h`${avatar(user, 'sm')}${waiting || unread ? h`<i class="fx-chip__dot" aria-hidden="true"></i>` : ''}<span>${user.displayName}</span>${icon.chevron()}`);
+    .join(isAr ? '، ' : ', ');
+  btn.setAttribute('aria-label', `${t('Account')}: ${user.displayName}${notes ? `${isAr ? '، ' : ', '}${notes}` : ''}`);
+  btn.innerHTML = String(h`${avatar(user, 'sm')}${waiting || unread ? h`<i class="fx-chip__dot" aria-hidden="true"></i>` : ''}<span translate="no">${user.displayName}</span>${icon.chevron()}`);
   btn.addEventListener('click', () => accountMenu(btn, options));
   return btn;
 }
@@ -984,7 +993,7 @@ export function renderTopbar() {
   if (!bar) return;
   const active = bar.dataset.active || '';
   bar.innerHTML = String(h`
-    <a class="fx-wordmark" href="/" aria-label="${site.name}, open the Studio"></a>
+    <a class="fx-wordmark" href="/" aria-label="${t('{name}, open the Studio', { name: site.name })}"></a>
     <nav class="fx-nav" aria-label="Main">
       <a href="/" ${active === 'studio' ? raw('aria-current="page"') : ''}>Studio</a>
       <a href="/explore" ${active === 'explore' ? raw('aria-current="page"') : ''}>Explore</a>
@@ -999,7 +1008,7 @@ export function renderTopbar() {
       slot.insertAdjacentHTML(
         'beforeend',
         String(h`<a class="fx-bell${unread ? ' has-new' : ''}" href="/notifications" ${active === 'notifications' ? raw('aria-current="page"') : ''}
-            aria-label="${unread ? `Notifications, ${formatCount(unread)} new` : 'Notifications'}">${icon.bell()}${unread
+            aria-label="${unread ? t('Notifications, {n} new', { n: formatCount(unread) }) : t('Notifications')}">${icon.bell()}${unread
             ? h`<span class="fx-bell__count fx-measure" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`
             : ''}</a>
           <a class="fx-btn fx-btn--sm fx-btn--hide-sm" href="/">${icon.plus()}New work</a>`),
@@ -1027,7 +1036,20 @@ export function renderFooter() {
       <a href="/explore">Explore</a>
       <a href="/terms">Terms</a>
       <a href="/privacy">Privacy</a>
+      <button class="fx-foot__lang" type="button" data-lang="${isAr ? 'en' : 'ar'}" lang="${isAr ? 'en' : 'ar'}" translate="no">${icon.globe()}${isAr ? 'English' : 'العربية'}</button>
     </nav>`);
+  $('[data-lang]', foot).addEventListener('click', (e) => switchLanguage(e.currentTarget.dataset.lang));
+}
+
+// The other language, as a menu item. Its name is written in that language, so anyone can find it.
+function languageItem() {
+  const other = isAr ? 'en' : 'ar';
+  return h`<button role="menuitem" type="button" data-lang="${other}" lang="${other}" translate="no">${icon.globe()}${isAr ? 'English' : 'العربية'}</button>`;
+}
+
+// Saves the choice in this browser and, when signed in, on the account (so e-mails come in it too).
+export function switchLanguage(next) {
+  return setLang(next, { save: getMe() ? (l) => api('PATCH', '/me/preferences', { lang: l }) : null });
 }
 
 // Phones: the main places sit in a bar along the bottom edge, in reach of the thumb. The CSS shows it
@@ -1049,7 +1071,7 @@ function renderTabbar() {
       <a class="fx-tab" href="/explore" ${here(active === 'explore')}>${icon.compass()}<span>Explore</span></a>
       ${user
         ? h`<a class="fx-tab" href="/notifications" ${here(active === 'notifications')}
-              aria-label="${unread ? `Notifications, ${formatCount(unread)} new` : 'Notifications'}">${icon.bell()}<span>Notifications</span>${unread
+              aria-label="${unread ? t('Notifications, {n} new', { n: formatCount(unread) }) : t('Notifications')}">${icon.bell()}<span>Notifications</span>${unread
               ? h`<b class="fx-tab__count fx-measure" aria-hidden="true">${unread > 99 ? '99+' : unread}</b>`
               : ''}</a>
             <a class="fx-tab" href="/@${user.username}" ${here(mine)}>${avatar(user, 'xs')}<span>Profile</span></a>`

@@ -144,6 +144,7 @@ export function createApi({ repo }) {
       if (/UNIQUE/i.test(err.message)) fail(409, 'taken', 'That e-mail or username was just taken. Try another.');
       throw err;
     }
+    user = repo.setLang(user.id, req.lang);
     startSession(repo, res, user.id, req.get('user-agent') || '');
     sendConfirmation(user);
     res.status(201).json({ user: meDto(user), emailEnabled: mailEnabled() });
@@ -269,6 +270,7 @@ export function createApi({ repo }) {
     const body = req.body || {};
     let user = req.user;
     if (typeof body.notifyEmail === 'boolean') user = repo.setNotifyEmail(user.id, body.notifyEmail);
+    if (body.lang === 'ar' || body.lang === 'en') user = repo.setLang(user.id, body.lang);
     res.json({ user: meDto(user) });
   });
 

@@ -18,6 +18,7 @@ export function createRepo(db) {
     updateProfile: q(`UPDATE users SET display_name = ?, username = ?, bio = ?, website = ?, location = ?, links = ?, updated_at = ?
                       WHERE id = ?`),
     setNotifyEmail: q('UPDATE users SET notify_email = ?, updated_at = ? WHERE id = ?'),
+    setLang: q('UPDATE users SET lang = ? WHERE id = ?'),
     setEmailToken: q('UPDATE users SET email_token = ? WHERE id = ?'),
     userByEmailToken: q('SELECT * FROM users WHERE email_token = ?'),
     setDigestSent: q('UPDATE users SET digest_sent_at = ? WHERE id = ?'),
@@ -150,6 +151,7 @@ export function createRepo(db) {
       email: u.email,
       emailConfirmed: Boolean(u.email_verified_at),
       notifyEmail: Boolean(u.notify_email),
+      lang: u.lang === 'ar' ? 'ar' : 'en',
       role: u.role,
       pinnedWorkId: u.pinned_work_id || null,
       hasPassword: Boolean(u.has_password),
@@ -300,6 +302,10 @@ export function createRepo(db) {
     },
     setNotifyEmail(id, on) {
       S.setNotifyEmail.run(on ? 1 : 0, now(), id);
+      return S.userById.get(id);
+    },
+    setLang(id, lang) {
+      S.setLang.run(lang === 'ar' ? 'ar' : 'en', id);
       return S.userById.get(id);
     },
     setAvatar(id, key) {

@@ -553,6 +553,7 @@ button.fx-link {
 .fx-hint {
   color: var(--fx-text-3);
   font: 400 12px/1.5 var(--fx-font-ui);
+  overflow-wrap: anywhere;
 }
 
 /* A section row, as in the Studio panel: micro-label under a cream rule that fades out */
@@ -607,6 +608,7 @@ button.fx-link {
 
 .fx-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -1977,12 +1979,12 @@ select.fx-select option {
   display: grid;
   gap: 10px;
   padding: 22px 24px 20px;
-  border-left: 1px solid var(--fx-hair);
+  border-inline-start: 1px solid var(--fx-hair);
 }
 
 .fx-stats > div:first-child {
-  border-left: 0;
-  padding-left: 0;
+  border-inline-start: 0;
+  padding-inline-start: 0;
 }
 
 .fx-stats dt {
@@ -2442,6 +2444,7 @@ select.fx-select option {
 
 .fx-settings__body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 32px;
   max-width: 760px;
 }
@@ -2471,8 +2474,9 @@ select.fx-select option {
 
 .fx-avatar-edit {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  gap: 8px 28px;
   padding: 4px 0 8px;
 }
 
@@ -2482,6 +2486,8 @@ select.fx-select option {
 }
 
 .fx-avatar-edit > div:last-child {
+  flex: 1 1 170px;
+  min-width: 0;
   display: grid;
   gap: 10px;
 }
@@ -3382,8 +3388,8 @@ p.fx-email-status::before {
   }
 
   .fx-stats > div:nth-child(3) {
-    border-left: 0;
-    padding-left: 0;
+    border-inline-start: 0;
+    padding-inline-start: 0;
   }
 
   .fx-stats > div:nth-child(n + 3) {
@@ -3414,7 +3420,7 @@ p.fx-email-status::before {
   }
 
   .fx-settings {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 24px;
     padding-top: 32px;
   }
@@ -3436,7 +3442,7 @@ p.fx-email-status::before {
   }
 
   .fx-cols {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .fx-publish-sheet {
@@ -4742,14 +4748,15 @@ p.fx-email-status::before {
 
   .fx-stats > div:nth-child(n) {
     gap: 7px;
-    padding: 16px 0 14px 12px;
+    padding: 16px 0 14px;
+    padding-inline-start: 12px;
     border-top: 0;
-    border-left: 1px solid var(--fx-hair);
+    border-inline-start: 1px solid var(--fx-hair);
   }
 
   .fx-stats > div:first-child {
-    padding-left: 0;
-    border-left: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 
   .fx-stats dt {
@@ -4829,8 +4836,8 @@ p.fx-email-status::before {
   }
 
   .fx-stats > div:nth-child(3) {
-    padding-left: 0;
-    border-left: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
   }
 
   .fx-stats > div:nth-child(n + 3) {
@@ -5360,4 +5367,154 @@ html.fx-viewer-open body {
   .fx-viewer.is-leaving {
     animation: none;
   }
+}
+
+/* ───────────── Arabic: right to left ─────────────
+   dir="rtl" on <html> turns flex rows, grids and text around by itself. These rules turn the few things
+   placed by hand (left/right offsets, one-sided padding and borders, arrows). */
+
+html[lang="ar"] {
+  --fx-font-arabic: "SF Arabic", "Geeza Pro", "Noto Sans Arabic", "Noto Naskh Arabic", "Segoe UI", Tahoma, sans-serif;
+  /* Latin letters keep Telegraf and SF Pro; Arabic letters fall through to the system's Arabic face. */
+  --fx-font-brand: "Telegraf", var(--fx-font-arabic);
+  --fx-font-ui: "SF Pro Text", "SF Pro Display", -apple-system, BlinkMacSystemFont, var(--fx-font-arabic);
+}
+
+/* Arabic letters join: spaced-out letters and capitals do not exist in it. */
+html[lang="ar"] body,
+html[lang="ar"] body * {
+  letter-spacing: 0 !important;
+}
+
+html[lang="ar"] .fx-eyebrow,
+html[lang="ar"] .fx-section-label,
+html[lang="ar"] .fx-label {
+  text-transform: none;
+}
+
+/* Arabic text sits a little higher and needs more air between lines than Latin display type. */
+html[lang="ar"] .fx-display {
+  line-height: 1.25;
+}
+
+html[lang="ar"] .fx-lead,
+html[lang="ar"] .fx-prose p,
+html[lang="ar"] .fx-prose li {
+  line-height: 1.8;
+}
+
+/* Names, titles and handles people type keep their own direction ("@mira", not "mira@"). */
+html[dir="rtl"] :is(span, a, small, b, strong, p, time)[translate="no"],
+html[dir="rtl"] [translate="no"] :is(b, small, strong) {
+  unicode-bidi: plaintext;
+}
+
+html[dir="rtl"] svg.fx-dir {
+  transform: scaleX(-1);
+}
+
+html[dir="rtl"] .fx-skip { left: auto; right: 16px; }
+html[dir="rtl"] select.fx-select {
+  padding-right: 14px;
+  padding-left: 38px;
+  background-position: 15px 52%, 20px 52%;
+}
+html[dir="rtl"] .fx-prefix > span { padding-left: 0; padding-right: 14px; }
+html[dir="rtl"] .fx-prefix .fx-input { padding-left: 14px; padding-right: 2px; }
+html[dir="rtl"] .fx-pw .fx-input { padding-right: 16px; padding-left: 64px; }
+html[dir="rtl"] .fx-pw button { right: auto; left: 8px; }
+html[dir="rtl"] .fx-menu button { text-align: right; }
+html[dir="rtl"] .fx-menu__count { margin-left: 0; margin-right: auto; }
+html[dir="rtl"] .fx-sheet__close { right: auto; left: 14px; }
+html[dir="rtl"] .fx-sheet h2 { padding-right: 0; padding-left: 40px; }
+html[dir="rtl"] .fx-tile__badge { left: auto; right: 12px; }
+html[dir="rtl"] .fx-ig__badge { left: auto; right: 8px; }
+html[dir="rtl"] .fx-facts dd { text-align: left; }
+html[dir="rtl"] .fx-formbar .fx-hint { margin-right: 0; margin-left: auto; }
+html[dir="rtl"] .fx-prose ul { padding-left: 0; padding-right: 20px; }
+html[dir="rtl"] .fx-publish-sheet__art { border-right: 0; border-left: 1px solid var(--fx-hair); }
+html[dir="rtl"] .fx-bell__count { right: auto; left: -5px; }
+html[dir="rtl"] .fx-note.is-new::before { left: auto; right: 0; }
+html[dir="rtl"] .fx-note__faces.is-many .fx-avatar + .fx-avatar { margin-left: 0; margin-right: -12px; }
+html[dir="rtl"] .fx-back,
+html[dir="rtl"] .fx-feed__back { margin-left: 0; margin-right: -10px; }
+html[dir="rtl"] .fx-viewer__close { right: auto; left: calc(10px + env(safe-area-inset-left, 0px)); }
+
+@media (max-width: 640px) {
+  html[dir="rtl"] .fx-confirm .fx-btn { margin-left: 0; margin-right: 46px; }
+  html[dir="rtl"] .fx-note { padding-left: 0; padding-right: 12px; }
+  html[dir="rtl"] .fx-note__faces.is-many .fx-avatar + .fx-avatar { margin-right: -14px; }
+  html[dir="rtl"] .fx-tab__count { left: auto; right: calc(50% + 5px); }
+}
+
+/* The language switch: in the footer, and as a round button in the Studio. */
+.fx-foot__lang {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fx-foot__lang svg {
+  width: 14px;
+  height: 14px;
+}
+
+.fx-foot__lang[lang="ar"],
+.fx-menu [lang="ar"],
+.fx-stage-lang[lang="ar"] {
+  font-family: var(--fx-font-arabic, "SF Arabic", "Geeza Pro", "Noto Sans Arabic", sans-serif);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#root>div>div:last-child>div:first-child>a.fx-stage-lang {
+  display: grid !important;
+  place-items: center;
+  align-self: stretch;
+  width: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid rgba(237, 235, 230, 0.3);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(237, 235, 230, 0.1), rgba(237, 235, 230, 0.03));
+  box-shadow: inset 0 1px 0 rgba(237, 235, 230, 0.12), 0 10px 24px -14px rgba(0, 0, 0, 0.8);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+  color: var(--fx-cream);
+  font: 600 13px/1 var(--fx-font-ui) !important;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background 160ms var(--fx-ease-out), transform 160ms var(--fx-ease-out);
+}
+
+#root>div>div:last-child>div:first-child>a.fx-stage-lang[lang="ar"] {
+  font: 600 16px/1 var(--fx-font-arabic, "SF Arabic", "Geeza Pro", sans-serif) !important;
+}
+
+#root>div>div:last-child>div:first-child>a.fx-stage-lang:active {
+  transform: scale(0.95);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #root>div>div:last-child>div:first-child>a.fx-stage-lang:hover {
+    background: rgba(237, 235, 230, 0.14);
+  }
+}
+
+/* The editor's sliders keep running left to right in Arabic too: the touch helper in index.html measures
+   from the left edge, and numbers grow to the right on every ruler in the Studio. */
+html[dir="rtl"] #root input[type="range"] {
+  direction: ltr;
+}
+
+#root>div>div:last-child>div:first-child>a.fx-stage-lang {
+  text-decoration: none;
 }

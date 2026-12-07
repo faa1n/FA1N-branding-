@@ -23,6 +23,7 @@ import {
   site,
   sizeLabel,
   tile,
+  t,
   timeAgo,
   toast,
 } from './core.js';
@@ -54,7 +55,7 @@ function likeButton() {
 function render() {
   const { work, viewer, more } = state;
   const a = work.author;
-  document.title = `${work.title} by ${a.displayName} · ${site.name}`;
+  document.title = `${t("{title} by {name}", { title: work.title, name: a.displayName })} · ${site.name}`;
 
   root.innerHTML = String(h`
     <div class="fx-work">
@@ -68,16 +69,16 @@ function render() {
         <div class="fx-panel fx-work__panel">
           <div>
             <p class="fx-eyebrow">${work.visibility === 'unlisted' ? 'Unlisted · only people with the link' : `Published ${timeAgo(work.createdAt)}`}</p>
-            <h1 class="fx-title" style="margin-top:12px">${work.title}</h1>
+            <h1 class="fx-title" style="margin-top:12px" translate="no">${work.title}</h1>
           </div>
           <div class="fx-author">
-            <a href="/@${a.username}">${avatar(a, 'md')}<span><b>${a.displayName}</b><small>@${a.username}</small></span></a>
+            <a href="/@${a.username}">${avatar(a, 'md')}<span translate="no"><b>${a.displayName}</b><small>@${a.username}</small></span></a>
             ${followButton()}
           </div>
-          ${work.caption ? h`<p class="fx-caption">${work.caption}</p>` : ''}
+          ${work.caption ? h`<p class="fx-caption" translate="no">${work.caption}</p>` : ''}
           <dl class="fx-facts">
             ${work.collection
-              ? h`<div><dt>Collection</dt><dd><a class="fx-facts__link" href="/@${a.username}?c=${encodeURIComponent(work.collection.id)}">${work.collection.title}</a></dd></div>`
+              ? h`<div><dt>Collection</dt><dd><a class="fx-facts__link" translate="no" href="/@${a.username}?c=${encodeURIComponent(work.collection.id)}">${work.collection.title}</a></dd></div>`
               : ''}
             <div><dt>Size</dt><dd>${sizeLabel(work.width, work.height)}</dd></div>
             <div><dt>Published</dt><dd>${formatDate(work.createdAt)}</dd></div>
@@ -108,7 +109,7 @@ function render() {
     </div>
     ${more.length
       ? h`<section class="fx-related" aria-labelledby="more-title">
-          <h2 class="fx-section-label" id="more-title"><span>More from @${a.username}</span><a class="fx-link" href="/@${a.username}">View profile</a></h2>
+          <h2 class="fx-section-label" id="more-title"><span>${t('More from {who}', { who: `@${a.username}` })}</span><a class="fx-link" href="/@${a.username}">View profile</a></h2>
           <div class="fx-grid">${more.map((w, i) => tile(w, i))}</div>
         </section>`
       : ''}`);
@@ -166,7 +167,7 @@ addBack();
 function wire() {
   const { work, viewer } = state;
 
-  const shareIt = () => share({ url: work.url, title: `${work.title} by ${work.author.displayName}` });
+  const shareIt = () => share({ url: work.url, title: t('{title} by {name}', { title: work.title, name: work.author.displayName }) });
   document.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', shareIt));
   $('[data-save]')?.addEventListener('click', (e) => save(e.currentTarget));
 

@@ -156,7 +156,7 @@ export async function openArrange({ onSaved } = {}) {
     <li data-id="${w.id}">
       <button class="fx-arrange__grip" type="button" aria-label="Move “${w.title}”. Arrow keys move it up and down.">${icon.grip()}</button>
       <span class="fx-arrange__thumb" style="--tone:${w.tone || '#1C1C1E'}"><img src="${w.thumb}" alt="" loading="lazy" decoding="async"></span>
-      <span class="fx-arrange__title"><b>${w.title}</b>${w.visibility === 'unlisted' ? h`<small>Unlisted</small>` : ''}</span>
+      <span class="fx-arrange__title"><b translate="no">${w.title}</b>${w.visibility === 'unlisted' ? h`<small>Unlisted</small>` : ''}</span>
       <select class="fx-select" aria-label="Collection for “${w.title}”">${options(w.collection)}</select>
       <span class="fx-arrange__steps">
         <button class="fx-icon-btn" type="button" data-up aria-label="Move “${w.title}” up">${icon.up()}</button>

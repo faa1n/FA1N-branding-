@@ -1,7 +1,7 @@
 // Notifications: who followed you and who appreciated which work, newest first.
 // Several people doing the same thing to the same work in the same period read as one line
 // ("Layla and 3 others appreciated “Dune”"). Opening the page marks everything as read.
-import { $, api, avatar, getMe, h, icon, initPage, revealImages, setMe, site, timeAgo, toast } from './core.js';
+import { $, api, avatar, getMe, h, icon, initPage, plural, raw, revealImages, setMe, site, t, timeAgo, toast } from './core.js';
 
 initPage();
 
@@ -44,20 +44,24 @@ function groups() {
   return out;
 }
 
-const who = (a) => h`<a href="/@${a.username}">${a.displayName}</a>`;
+const who = (a) => h`<a href="/@${a.username}" translate="no">${a.displayName}</a>`;
+
+// Sentences are translated whole, with the names and the work's title (already escaped HTML) put in after.
+const say = (text, vars) => raw(t(text, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, String(v)]))));
 
 function names(actors) {
   const [a, b] = actors;
   if (actors.length === 1) return who(a);
-  if (actors.length === 2) return h`${who(a)} and ${who(b)}`;
-  const others = actors.length - 1;
-  return h`${who(a)} and ${others} others`;
+  if (actors.length === 2) return say('{a} and {b}', { a: who(a), b: who(b) });
+  return say('{a} and {others}', { a: who(a), others: plural(actors.length - 1, 'other', 'others') });
 }
 
 function line(g) {
-  if (g.type === 'follow') return h`${names(g.actors)} started following you.`;
-  if (g.type === 'like') return h`${names(g.actors)} appreciated <a href="${g.work.url}">“${g.work.title}”</a>.`;
-  return h`${names(g.actors)} did something new.`;
+  if (g.type === 'follow') return say('{who} started following you.', { who: names(g.actors) });
+  if (g.type === 'like') {
+    return say('{who} appreciated {work}.', { who: names(g.actors), work: h`<a href="${g.work.url}" translate="no">“${g.work.title}”</a>` });
+  }
+  return say('{who} did something new.', { who: names(g.actors) });
 }
 
 function row(g, i) {

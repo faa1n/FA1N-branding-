@@ -39,7 +39,7 @@ function siteSection() {
             ${overview.mostViewed.map(
               (w) => h`<li>
                 <a href="${w.url}"><img src="${w.images.small || w.images.thumb}" alt="" loading="lazy" decoding="async" width="${w.width}" height="${w.height}">
-                  <span><b>${w.title}</b><small>@${w.author.username}</small></span></a>
+                  <span translate="no"><b>${w.title}</b><small>@${w.author.username}</small></span></a>
                 <span class="fx-measure">${formatCount(w.views)}</span>
               </li>`,
             )}
@@ -94,10 +94,10 @@ function card(entry, i) {
         : h`<div class="fx-mod__art" aria-hidden="true">${art}</div>`}
       <div class="fx-mod__body">
         <div class="fx-mod__title">
-          <h2>${open ? h`<a href="${open}" target="_blank" rel="noopener">${work.title}</a>` : work.title}</h2>
+          <h2 translate="no">${open ? h`<a href="${open}" target="_blank" rel="noopener">${work.title}</a>` : work.title}</h2>
           <p>
-            by ${suspended ? a.displayName : h`<a href="/@${a.username}">${a.displayName}</a>`}
-            <span class="fx-muted">@${a.username}</span>
+            by <span translate="no">${suspended ? a.displayName : h`<a href="/@${a.username}">${a.displayName}</a>`}</span>
+            <span class="fx-muted" translate="no">@${a.username}</span>
             ${suspended ? h`<span class="fx-badge">Suspended</span>` : ''}
             ${work.visibility === 'unlisted' ? h`<span class="fx-badge">Unlisted</span>` : ''}
           </p>
@@ -107,7 +107,7 @@ function card(entry, i) {
           ${reports.map(
             (r) => h`
               <li>
-                <p>${r.reason}</p>
+                <p translate="no">${r.reason}</p>
                 <small>${r.reporter ? `@${r.reporter}` : 'A deleted account'} · <time datetime="${r.createdAt}">${timeAgo(r.createdAt)}</time></small>
               </li>`,
           )}

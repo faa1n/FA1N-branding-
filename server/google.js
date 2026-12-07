@@ -12,6 +12,7 @@ import { config } from './config.js';
 import { hashPassword, startSession } from './auth.js';
 import { rateLimit } from './security.js';
 import { checkUsername, cleanLine, escapeHtml, newToken, normalizeEmail, parseCookies, safeNext } from './util.js';
+import { tr } from './i18n.js';
 
 // Google's addresses. Tests point these at a stand-in server.
 export const googleEndpoints = {
@@ -166,6 +167,7 @@ export function createGoogleRoutes({ repo }) {
         }
         repo.setPassword(user.id, user.password_hash, false);
         repo.markEmailConfirmed(user.id);
+        repo.setLang(user.id, req.lang);
         user = repo.setGoogle(user.id, sub);
         isNew = true;
       }
@@ -187,14 +189,15 @@ export function createGoogleRoutes({ repo }) {
   // link between the two windows, so a closed window cannot be relied on: the page also says what to do.
   router.get('/auth/google/done', (req, res) => {
     res.set('Cache-Control', 'no-store');
+    const L = (text) => escapeHtml(tr(req.lang, text));
     res.type('html').send(`<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><title>Signed in · ${escapeHtml(config.siteName)}</title>
+<html lang="${req.lang === 'ar' ? 'ar' : 'en'}" dir="${req.lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><title>${L('Signed in')} · ${escapeHtml(config.siteName)}</title>
 <style>html{-webkit-text-size-adjust:100%}body{margin:0;min-height:100dvh;display:grid;place-items:center;background:#0B0B0C;color:#EDEBE6;
 font:15px/1.5 "SF Pro Text",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;text-align:center;padding:24px;box-sizing:border-box}
 h1{font-weight:400;font-size:26px;letter-spacing:-.02em;margin:0 0 8px}p{margin:0;color:rgba(237,235,230,.68)}</style></head>
-<body><main><h1>${req.user ? 'You are signed in.' : 'Sign-in did not finish.'}</h1>
-<p>${req.user ? 'Go back to the tab with your poster. You can close this one.' : 'Close this tab and try again from your poster.'}</p></main>
+<body><main><h1>${req.user ? L('You are signed in.') : L('Sign-in did not finish.')}</h1>
+<p>${req.user ? L('Go back to the tab with your poster. You can close this one.') : L('Close this tab and try again from your poster.')}</p></main>
 <script>
 try { if (${req.user ? 'true' : 'false'}) new BroadcastChannel('fa1n-auth').postMessage('signed-in'); } catch (e) {}
 setTimeout(function () { window.close(); }, 150);
