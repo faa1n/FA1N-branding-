@@ -19,6 +19,7 @@ const { outbox } = await import('../server/mail.js');
 const { runDigest } = await import('../server/digest.js');
 const { googleEndpoints } = await import('../server/google.js');
 const http = await import('node:http');
+const { emailDns, forgetEmailChecks } = await import('../server/emailcheck.js');
 
 let server;
 let base;
@@ -1037,5 +1038,61 @@ describe('sign in with Google', () => {
     assert.equal((await meWith(res.cookie)).user.hasPassword, true);
     assert.equal((await del({ username: 'leaver' })).status, 401, 'with a password set, the password is asked for again');
     assert.equal((await del({ password: 'a fresh long secret' })).status, 200);
+  });
+});
+
+describe('e-mail addresses', () => {
+  const join = (email, username) =>
+    client(base).post('/api/auth/signup', { json: { email, username, displayName: 'X', password: 'correct horse battery' } });
+
+  test('a typo of a big provider gets a suggestion, not an account', async () => {
+    const res = await join('lina@gmial.com', 'lina');
+    assert.equal(res.status, 400);
+    assert.equal(res.data.error.fields.email, 'Did you mean lina@gmail.com?');
+  });
+
+  test('throwaway inboxes are refused', async () => {
+    for (const email of ['spam@mailinator.com', 'x@yopmail.com', 'y@sub.guerrillamail.com']) {
+      const res = await join(email, `t${Math.random().toString(36).slice(2, 8)}`);
+      assert.equal(res.status, 400, email);
+      assert.match(res.data.error.fields.email, /Throwaway/);
+    }
+  });
+
+  test('online, the domain must be able to receive mail', async () => {
+    const saved = { ...emailDns };
+    config.checkEmailDomains = true;
+    forgetEmailChecks();
+    const nx = (code) => Object.assign(new Error(code), { code });
+    emailDns.resolveMx = async (d) => {
+      if (d === 'real-studio.test') return [{ exchange: 'mx.real-studio.test', priority: 10 }];
+      if (d === 'nomail.test') return [{ exchange: '.', priority: 0 }];
+      if (d === 'webonly.test') throw nx('ENODATA');
+      if (d === 'slow.test') throw nx('ETIMEOUT');
+      throw nx('ENOTFOUND');
+    };
+    emailDns.resolveAddress = async (d) => d === 'webonly.test';
+    try {
+      assert.equal((await join('a@real-studio.test', 'realone')).status, 201);
+      assert.equal((await join('b@webonly.test', 'webonly')).status, 201, 'no MX but an address: mail still arrives');
+      assert.equal((await join('c@slow.test', 'slowdns')).status, 201, 'a DNS hiccup never turns someone away');
+      for (const [email, name] of [['d@nomail.test', 'nomail'], ['e@no-such-domain-xyz.test', 'nosuch']]) {
+        const res = await join(email, name);
+        assert.equal(res.status, 400, email);
+        assert.match(res.data.error.fields.email, /cannot receive e-mail/);
+      }
+    } finally {
+      Object.assign(emailDns, saved);
+      config.checkEmailDomains = false;
+      forgetEmailChecks();
+    }
+  });
+
+  test('changing to a throwaway address is refused too', async () => {
+    const c = client(base);
+    await signup(c, 'relocator');
+    const res = await c.patch('/api/me/email', { json: { email: 'relocator@yopmail.com', password: 'correct horse battery' } });
+    assert.equal(res.status, 400);
+    assert.match(res.data.error.fields.email, /Throwaway/);
   });
 });

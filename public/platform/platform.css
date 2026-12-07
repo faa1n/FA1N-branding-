@@ -2140,6 +2140,17 @@ select.fx-select option {
   flex: none;
 }
 
+.fx-invite__actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.fx-invite__actions [data-later] {
+  margin-top: 2px;
+  color: var(--fx-text-2);
+}
+
 .fx-inline-auth .fx-google {
   margin-bottom: 0;
 }

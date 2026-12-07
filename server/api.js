@@ -13,6 +13,7 @@ import {
   startSession,
   verifyPassword,
 } from './auth.js';
+import { checkEmailAddress } from './emailcheck.js';
 import { googleEnabled } from './google.js';
 import { mailEnabled, sendEmailConfirmation, sendPasswordReset } from './mail.js';
 import { removeImage, sameShape, sniffImage, storeImage } from './images.js';
@@ -110,6 +111,10 @@ export function createApi({ repo }) {
     if (!email) fields.email = 'Enter a valid e-mail address.';
     if (!name.ok) fields.username = name.reason;
     if (passwordError) fields.password = passwordError;
+    if (email && !fields.username && !fields.password) {
+      const emailProblem = await checkEmailAddress(email);
+      if (emailProblem) fields.email = emailProblem;
+    }
     if (Object.keys(fields).length) fail(400, 'invalid', 'Check the highlighted fields.', fields);
 
     // The bot check runs after the fields are valid, so a typo does not use up the visitor's check.
@@ -363,6 +368,8 @@ export function createApi({ repo }) {
       fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
     }
     if (email === me.email.toLowerCase()) return res.json({ user: meDto(me), changed: false });
+    const emailProblem = await checkEmailAddress(email);
+    if (emailProblem) fail(400, 'invalid', emailProblem, { email: emailProblem });
     const other = repo.userByEmail(email);
     if (other && other.id !== me.id) fail(409, 'email_taken', 'That e-mail already has an account.', { email: 'That e-mail already has an account.' });
     // The new address has to be confirmed again.

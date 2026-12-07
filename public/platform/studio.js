@@ -334,6 +334,88 @@ function openAuthSheet() {
   });
 }
 
+// ───────────── Invitation on entering the Studio ─────────────
+
+// Once someone presses Let's start, a signed-out visitor is asked, once, whether to sign in. Google comes first;
+// e-mail is one tap away; "Not now" (or the close button) lets them edit straight away and is remembered for a few
+// days, so returning visitors are not asked every time.
+const INVITE_KEY = 'fa1n-invite-dismissed';
+const INVITE_QUIET_DAYS = 3;
+
+function inviteDismissedRecently() {
+  try {
+    const at = Number(localStorage.getItem(INVITE_KEY) || 0);
+    return Date.now() - at < INVITE_QUIET_DAYS * 24 * 3600 * 1000;
+  } catch {
+    return false;
+  }
+}
+
+function openInvite() {
+  if (getMe() || inviteDismissedRecently() || document.querySelector('.fx-scrim')) return;
+  let signedIn = false;
+  const sheet = openSheet({
+    label: 'Sign in',
+    content: '<div class="fx-inline-auth fx-invite"></div>',
+    onClose: () => {
+      if (signedIn) return;
+      try {
+        localStorage.setItem(INVITE_KEY, String(Date.now()));
+      } catch {
+        /* private mode: they may be asked again next visit */
+      }
+    },
+  });
+  const slot = $('.fx-invite', sheet.body);
+  const done = (user, mode) => {
+    signedIn = true;
+    sheet.close();
+    toast(
+      mode === 'signup'
+        ? `Welcome, ${user.displayName}. Make something, then Publish puts it on your profile.${needsConfirmation(user) ? ' We also sent you a link to confirm your e-mail.' : ''}`
+        : `Signed in as @${user.username}. Make something, then Publish puts it on your profile.`,
+      { duration: 6000 },
+    );
+  };
+  const withEmail = () =>
+    mountAuth(slot, {
+      title: (m) => (m === 'signup' ? 'Make your portfolio.' : 'Welcome back.'),
+      lead: 'Your poster stays right here while you do this.',
+      onDone: done,
+    });
+
+  slot.innerHTML = String(h`
+    <div class="fx-inline-auth__head">
+      <p class="fx-eyebrow">${site.name} account</p>
+      <h2>Keep what you make.</h2>
+      <p class="fx-muted">Sign in to publish your posters on a profile of your own. Or just start: the Studio works without an account.</p>
+    </div>
+    <div class="fx-invite__actions">
+      ${site.google
+        ? h`<button class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block fx-google" type="button" data-google>${googleMark}<span>Continue with Google</span></button>
+            <button class="fx-btn fx-btn--lg fx-btn--block" type="button" data-email>Use e-mail instead</button>`
+        : h`<button class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" type="button" data-email>Sign in or create an account</button>`}
+      <button class="fx-btn fx-btn--quiet fx-btn--block" type="button" data-later>Not now, just start</button>
+    </div>`);
+  $('[data-google]', slot)?.addEventListener('click', () => googleInWindow(slot, done));
+  $('[data-email]', slot).addEventListener('click', () => {
+    withEmail();
+    $('form input', slot)?.focus();
+  });
+  $('[data-later]', slot).addEventListener('click', () => sheet.close());
+}
+
+// The intro adds .fa1n-landed to <html> when the poster has flown into the editor.
+if (doc.classList.contains('fa1n-landed')) setTimeout(openInvite, 700);
+else {
+  const landing = new MutationObserver(() => {
+    if (!doc.classList.contains('fa1n-landed')) return;
+    landing.disconnect();
+    setTimeout(openInvite, 700);
+  });
+  landing.observe(doc, { attributes: true, attributeFilter: ['class'] });
+}
+
 // ───────────── Publish ─────────────
 
 let publishing = false;

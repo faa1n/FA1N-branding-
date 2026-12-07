@@ -64,6 +64,8 @@ export const config = {
   sessionDays: Number(env.SESSION_DAYS || 30),
 
   allowSignups: bool(env.ALLOW_SIGNUPS, true),
+  // Ask DNS whether a new address's domain can receive mail (see emailcheck.js). On by default online.
+  checkEmailDomains: bool(env.CHECK_EMAIL_DOMAINS, isProd),
   adminEmails: list(env.ADMIN_EMAILS),
 
   smtp: {
