@@ -25,7 +25,11 @@
   <meta name="description"
     content="Turn your photo into a measured geometric poster: circles, coordinates, connections and frames drawn from the image itself. Tune every line and export a PNG." />
 
-  <script type="module" crossorigin src="./assets/index-fa1n-12.js"></script>
+  <script>
+    // The intro plays once. Someone who has pressed Let's start before goes straight to the editor.
+    try { if (localStorage.getItem('fa1n-intro-seen')) document.documentElement.classList.replace('fa1n-welcome-on', 'fa1n-returning'); } catch (e) {}
+  </script>
+  <script type="module" crossorigin src="./assets/index-fa1n-13.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-C_kuxjCI.css">
 
   <noscript>
@@ -2268,6 +2272,11 @@
         height: 24px;
       }
     }
+
+    /* A returning visitor never sees the intro, not even for a frame. */
+    html.fa1n-returning #fa1n-welcome {
+      display: none;
+    }
   </style>
   <!-- Platform: accounts, Publish and Explore around the editor (styles scoped to fx- classes) -->
   <link rel="stylesheet" href="/platform/platform.css" />
@@ -2788,6 +2797,13 @@
         window.addEventListener('orientationchange', setH);
       }
 
+      // A returning visitor: no intro, the editor is there at once.
+      if (doc.classList.contains('fa1n-returning')) {
+        welcome.hidden = true;
+        doc.classList.add('fa1n-landed');
+        return;
+      }
+
       root.inert = true;
 
       const appCanvas = () => document.querySelector('#root>div>div:last-child canvas') || document.querySelector('#root canvas');
@@ -2890,6 +2906,7 @@
       function start(fromKeyboard) {
         if (started) return;
         started = true;
+        try { localStorage.setItem('fa1n-intro-seen', '1'); } catch (e) {}
         clearInterval(copyTimer);
         copy();
         welcome.getAnimations({ subtree: true })

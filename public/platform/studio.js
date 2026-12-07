@@ -633,7 +633,8 @@ function success(body, sheet, work) {
       <a class="fx-btn" href="/@${me.username}">Your profile</a>
       <a class="fx-btn fx-btn--primary" href="${work.url}">View the work ${icon.arrow()}</a>
     </div>
-    <button class="fx-link fx-keep" type="button" data-close>Keep editing</button>`);
+    <p class="fx-keep"><button class="fx-link" type="button" data-close>Keep editing</button>
+      <span aria-hidden="true">·</span> <a class="fx-link" href="/">Start a new poster</a></p>`);
   const copy = $('[data-copy]', body);
   copy.addEventListener('click', async () => {
     const ok = await copyText(link);

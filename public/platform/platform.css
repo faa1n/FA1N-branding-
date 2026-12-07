@@ -2814,8 +2814,12 @@ select.fx-select option {
 }
 
 .fx-keep {
+  display: flex;
   align-self: center;
-  margin-top: 2px;
+  align-items: center;
+  gap: 10px;
+  margin: 2px 0 0;
+  color: var(--fx-text-3);
 }
 
 /* Publish sheet: the poster on the left, its label on the right */
