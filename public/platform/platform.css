@@ -4833,3 +4833,343 @@ p.fx-email-status::before {
     border-top: 1px solid var(--fx-hair);
   }
 }
+
+/* ───────────── Profile: the Index as a tight grid, and the feed it opens ─────────────
+   Like a profile on Instagram: three columns of cropped cells with hairline gaps. Pressing one opens every
+   work of the person one under another, full size, starting at that work. */
+
+.fx-ig {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.fx-ig > .fx-empty {
+  grid-column: 1 / -1;
+}
+
+.fx-ig__cell {
+  position: relative;
+  display: block;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  background: var(--tone, var(--fx-near));
+  color: var(--fx-cream);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  animation: fxRise 520ms var(--fx-ease-out) both;
+  animation-delay: calc(var(--i, 0) * 30ms);
+}
+
+.fx-ig__cell img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 420ms var(--fx-ease-out), transform 700ms var(--fx-ease-out);
+}
+
+.fx-ig__cell img.is-loaded {
+  opacity: 1;
+}
+
+.fx-ig__cell:active img {
+  transform: scale(0.98);
+  transition-duration: 120ms;
+}
+
+.fx-ig__cell:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--fx-cream);
+}
+
+.fx-ig__badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 5px 8px;
+  background: rgba(11, 11, 12, 0.72);
+  font: 600 10.5px/1 var(--fx-font-ui);
+  letter-spacing: 0.04em;
+}
+
+.fx-ig__hover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: rgba(11, 11, 12, 0.42);
+  font: 700 15px/1 var(--fx-font-brand);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  transition: opacity 180ms var(--fx-ease-out);
+}
+
+.fx-ig__hover svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-ig__cell:hover .fx-ig__hover {
+    opacity: 1;
+  }
+
+  .fx-ig__cell:hover img {
+    transform: scale(1.03);
+  }
+}
+
+.fx-ig__cell--skeleton {
+  background:
+    linear-gradient(100deg, transparent 30%, rgba(237, 235, 230, 0.05) 50%, transparent 70%) 0 0 / 300% 100%,
+    var(--fx-near);
+  animation: fxShimmer 1.6s linear infinite;
+}
+
+/* The feed */
+
+html.fx-feed-open,
+html.fx-feed-open body {
+  overflow: hidden;
+}
+
+.fx-feed {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--fx-black);
+  animation: fxFeedIn 260ms var(--fx-ease-out) both;
+}
+
+.fx-feed.is-leaving {
+  animation: fxFeedOut 180ms var(--fx-ease-out) both;
+}
+
+@keyframes fxFeedIn {
+  from { opacity: 0; transform: translateY(14px); }
+}
+
+@keyframes fxFeedOut {
+  to { opacity: 0; transform: translateY(10px); }
+}
+
+.fx-feed__bar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: env(safe-area-inset-top, 0px) var(--fx-gutter) 0;
+  box-sizing: content-box;
+  border-bottom: 1px solid var(--fx-hair);
+  background: rgba(11, 11, 12, 0.78);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  backdrop-filter: blur(18px) saturate(1.4);
+}
+
+.fx-feed__back {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--fx-cream);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  transition: background-color 160ms var(--fx-ease-out), transform 120ms var(--fx-ease-out);
+}
+
+.fx-feed__back svg {
+  width: 22px;
+  height: 22px;
+}
+
+.fx-feed__back:active {
+  transform: scale(0.92);
+}
+
+.fx-feed__back:focus-visible {
+  outline: none;
+  box-shadow: var(--fx-halo);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-feed__back:hover {
+    background: rgba(237, 235, 230, 0.07);
+  }
+}
+
+.fx-feed__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.fx-feed__who > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.fx-feed__who strong {
+  overflow: hidden;
+  font: 500 14px/1.1 var(--fx-font-ui);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fx-feed__who small {
+  color: var(--fx-text-3);
+  font: 500 11px/1 var(--fx-font-ui);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.fx-feed__list {
+  display: grid;
+  gap: 56px;
+  width: min(620px, 100%);
+  margin: 0 auto;
+  padding: 24px 0 calc(64px + env(safe-area-inset-bottom, 0px));
+}
+
+.fx-feed__end {
+  height: 1px;
+}
+
+.fx-post__art {
+  display: block;
+  width: min(100%, calc((100dvh - 230px) * var(--ratio)));
+  margin: 0 auto;
+  aspect-ratio: var(--ratio);
+  background: var(--tone, var(--fx-near));
+  box-shadow: 0 0 0 1px var(--fx-hair);
+}
+
+.fx-post__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 420ms var(--fx-ease-out);
+}
+
+.fx-post__art img.is-loaded {
+  opacity: 1;
+}
+
+.fx-post__bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px var(--fx-post-pad, 0px) 0;
+}
+
+.fx-like--sm {
+  height: 38px;
+  padding: 0 16px 0 12px;
+  gap: 10px;
+}
+
+.fx-like--sm svg {
+  width: 18px;
+  height: 18px;
+}
+
+.fx-post__open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fx-text-2);
+  font: 500 13px/1 var(--fx-font-ui);
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 160ms var(--fx-ease-out);
+}
+
+.fx-post__open svg {
+  width: 15px;
+  height: 15px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-post__open:hover {
+    color: var(--fx-cream);
+  }
+}
+
+.fx-post__text {
+  display: grid;
+  gap: 8px;
+  padding: 16px var(--fx-post-pad, 0px) 0;
+}
+
+.fx-post__title {
+  margin: 0;
+  font: 400 19px/1.2 var(--fx-font-brand);
+  letter-spacing: -0.01em;
+}
+
+.fx-post__caption {
+  margin: 0;
+  color: var(--fx-text-2);
+  font: 400 14.5px/1.5 var(--fx-font-ui);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.fx-post__when {
+  margin: 0;
+  color: var(--fx-text-3);
+  font: 500 12px/1 var(--fx-font-ui);
+}
+
+@media (max-width: 660px) {
+  .fx-feed__list {
+    --fx-post-pad: var(--fx-gutter);
+    gap: 44px;
+    padding-top: 12px;
+  }
+
+  .fx-post__art {
+    width: min(100%, calc((100dvh - 210px) * var(--ratio)));
+  }
+}
+
+/* Wide screens: four across, so a cell stays about the size it is in the apps. */
+@media (min-width: 1024px) {
+  .fx-ig {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Phones: the grid runs edge to edge, as it does in the apps. */
+@media (max-width: 640px) {
+  .fx-ig {
+    gap: 2px;
+    margin-inline: calc(var(--fx-gutter) * -1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-feed,
+  .fx-feed.is-leaving,
+  .fx-ig__cell {
+    animation: none;
+  }
+}
