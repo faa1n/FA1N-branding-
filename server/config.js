@@ -86,6 +86,13 @@ export const config = {
     secretKey: env.TURNSTILE_SECRET_KEY || '',
   },
 
+  // Sign in with Google. Off until both are set (Google Cloud → APIs & Services → Credentials → OAuth client ID,
+  // type "Web application", redirect URI <PUBLIC_URL>/auth/google/callback). See DEPLOY.ar.md.
+  google: {
+    clientId: env.GOOGLE_CLIENT_ID || '',
+    clientSecret: env.GOOGLE_CLIENT_SECRET || '',
+  },
+
   // Visitor counts without cookies: Cloudflare Web Analytics (free) or Plausible. Off until one is set.
   analytics: {
     cloudflareToken: env.CF_ANALYTICS_TOKEN || '',

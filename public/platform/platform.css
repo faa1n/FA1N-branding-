@@ -2131,6 +2131,37 @@ select.fx-select option {
   text-align: center;
 }
 
+/* Continue with Google: a quiet glass button with Google's own G, then a hairline "or" before the form. */
+.fx-google {
+  gap: 10px;
+}
+
+.fx-google__g {
+  flex: none;
+}
+
+.fx-auth .fx-panel > .fx-google__error {
+  margin: 0 0 14px;
+}
+
+.fx-auth .fx-panel > .fx-or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+  color: var(--fx-text-3);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+}
+
+.fx-or::before,
+.fx-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--fx-hair);
+}
+
 .fx-auth__row {
   display: flex;
   justify-content: space-between;

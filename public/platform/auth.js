@@ -24,6 +24,30 @@ const passwordField = (name, label, autocomplete, hint = '') => h`
 
 const withNext = (path) => (next ? `${path}?next=${encodeURIComponent(next)}` : path);
 
+// Sign in with Google: one button above the form, shown once the site owner has set the Google keys.
+// The four-colour G is Google's own mark, which its sign-in guidelines ask for on this button.
+const googleMark = h`<svg class="fx-google__g" viewBox="0 0 18 18" aria-hidden="true" width="18" height="18">
+  <path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.7-1.57 2.68-3.88 2.68-6.62Z"/>
+  <path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.8.54-1.83.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z"/>
+  <path fill="#FBBC05" d="M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.83.96 4.05l3.01-2.33Z"/>
+  <path fill="#EA4335" d="M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z"/>
+</svg>`;
+const googleErrors = {
+  google_failed: 'Google sign-in did not finish. Try again.',
+  google_email: 'Google did not confirm an e-mail for that account. Use another account, or sign up with e-mail.',
+  google_off: 'Google sign-in is not set up on this site yet.',
+  suspended: 'This account is suspended.',
+  signups_closed: 'New accounts are closed for now.',
+};
+const googleBlock = () => {
+  const error = googleErrors[params.get('error')] || '';
+  if (!site.google) return error ? h`<p class="fx-error fx-google__error">${error}</p>` : '';
+  return h`
+    ${error ? h`<p class="fx-error fx-google__error">${error}</p>` : ''}
+    <a class="fx-btn fx-btn--lg fx-btn--block fx-google" href="${withNext('/auth/google')}">${googleMark}<span>Continue with Google</span></a>
+    <p class="fx-or"><span>or with e-mail</span></p>`;
+};
+
 const unsubscribed = (already = false) => h`
   <p class="fx-eyebrow">${site.name} e-mail</p>
   <h1>${already ? 'Already off.' : 'Done. No more weekly e-mails.'}</h1>
@@ -36,6 +60,7 @@ const views = {
     <p class="fx-eyebrow">${site.name} account</p>
     <h1>Welcome back.</h1>
     <p>Sign in to publish your posters and keep your portfolio.</p>
+    ${googleBlock()}
     <form class="fx-form" novalidate>
       <label class="fx-field"><span class="fx-label">E-mail or username</span>
         <input class="fx-input" name="login" autocomplete="username" autocapitalize="off" spellcheck="false" required autofocus>
@@ -51,6 +76,7 @@ const views = {
     <p class="fx-eyebrow">${site.name} account</p>
     <h1>Make your portfolio.</h1>
     <p>One account: a public profile, and every poster you publish from the Studio hangs on it.</p>
+    ${googleBlock()}
     <form class="fx-form" novalidate>
       <label class="fx-field"><span class="fx-label">Your name</span>
         <input class="fx-input" name="displayName" autocomplete="name" maxlength="48" required autofocus placeholder="The name people will see">
@@ -146,6 +172,11 @@ panel.innerHTML = String((views[mode] || views.signin)());
 // The token has done its job; keep it out of the address bar and the history.
 if (mode === 'confirm-email') history.replaceState(null, '', '/confirm-email');
 const unsubscribeToken = params.get('token') || '';
+// A Google error has been shown; a reload should not show it again.
+if (params.has('error')) {
+  params.delete('error');
+  history.replaceState(null, '', location.pathname + (params.size ? `?${params}` : ''));
+}
 if (mode === 'unsubscribe') history.replaceState(null, '', '/unsubscribe');
 const form = $('form', panel);
 const human = mode === 'signup' && form ? humanCheck($('[data-human]', form)) : null;

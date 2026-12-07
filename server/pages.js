@@ -9,6 +9,7 @@ import { mediaPath } from './images.js';
 import { findActiveUser, findVisibleWork, mePayload, profilePayload, workPayload } from './payloads.js';
 import { mediaHeaders } from './security.js';
 import { analyticsName, analyticsTag, turnstileEnabled } from './thirdparty.js';
+import { googleEnabled } from './google.js';
 import { escapeHtml, safeNext, scriptJson, sha256 } from './util.js';
 
 const templates = new Map();
@@ -66,6 +67,7 @@ export function renderPage(req, res, file, opts = {}) {
         contact: config.contactEmail,
         confirmEmail: config.verifyEmail,
         turnstile: turnstileEnabled() ? config.turnstile.siteKey : null,
+        google: googleEnabled(),
       },
       page: opts.page || null,
     })}</script>`,

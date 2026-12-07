@@ -25,7 +25,9 @@ export function createRepo(db) {
     // A new address starts unconfirmed.
     setEmail: q('UPDATE users SET email = ?, email_verified_at = NULL, updated_at = ? WHERE id = ?'),
     setEmailVerified: q('UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ?'),
-    setPassword: q('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?'),
+    setPassword: q('UPDATE users SET password_hash = ?, has_password = ?, updated_at = ? WHERE id = ?'),
+    userByGoogle: q('SELECT * FROM users WHERE google_sub = ?'),
+    setGoogle: q('UPDATE users SET google_sub = ?, updated_at = ? WHERE id = ?'),
     setPinned: q('UPDATE users SET pinned_work_id = ?, updated_at = ? WHERE id = ?'),
     setRole: q('UPDATE users SET role = ?, updated_at = ? WHERE id = ?'),
     setStatus: q('UPDATE users SET status = ?, updated_at = ? WHERE id = ?'),
@@ -150,6 +152,8 @@ export function createRepo(db) {
       notifyEmail: Boolean(u.notify_email),
       role: u.role,
       pinnedWorkId: u.pinned_work_id || null,
+      hasPassword: Boolean(u.has_password),
+      google: Boolean(u.google_sub),
     };
   }
 
@@ -309,7 +313,18 @@ export function createRepo(db) {
       });
       return S.userById.get(id);
     },
-    setPassword: (id, hash) => S.setPassword.run(hash, now(), id),
+    // chosen = false for a random password nobody knows (an account that signs in with Google only).
+    setPassword: (id, hash, chosen = true) => S.setPassword.run(hash, chosen ? 1 : 0, now(), id),
+    userByGoogle: (sub) => S.userByGoogle.get(sub),
+    setGoogle(id, sub) {
+      S.setGoogle.run(sub, now(), id);
+      return S.userById.get(id);
+    },
+    markEmailConfirmed(id) {
+      S.setEmailVerified.run(now(), now(), id);
+      S.dropConfirmations.run(id);
+      return S.userById.get(id);
+    },
     setPinned(id, workId) {
       S.setPinned.run(workId, now(), id);
       return S.userById.get(id);

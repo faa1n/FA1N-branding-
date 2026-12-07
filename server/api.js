@@ -13,6 +13,7 @@ import {
   startSession,
   verifyPassword,
 } from './auth.js';
+import { googleEnabled } from './google.js';
 import { mailEnabled, sendEmailConfirmation, sendPasswordReset } from './mail.js';
 import { removeImage, sameShape, sniffImage, storeImage } from './images.js';
 import { cleanLinks, parseLinks } from './links.js';
@@ -84,6 +85,7 @@ export function createApi({ repo }) {
       emailEnabled: mailEnabled(),
       confirmEmail: config.verifyEmail,
       turnstile: turnstileEnabled() ? config.turnstile.siteKey : null,
+      google: googleEnabled(),
       analytics: analyticsName() || null,
     });
   });
@@ -356,7 +358,8 @@ export function createApi({ repo }) {
     const me = req.user;
     const email = normalizeEmail(req.body?.email);
     if (!email) fail(400, 'invalid', 'Enter a valid e-mail address.', { email: 'Enter a valid e-mail address.' });
-    if (!(await verifyPassword(String(req.body?.password ?? ''), me.password_hash))) {
+    // An account that only signs in with Google has no password to ask for; its session is the proof.
+    if (me.has_password && !(await verifyPassword(String(req.body?.password ?? ''), me.password_hash))) {
       fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
     }
     if (email === me.email.toLowerCase()) return res.json({ user: meDto(me), changed: false });
@@ -371,7 +374,8 @@ export function createApi({ repo }) {
   api.post('/me/password', signedIn, rateLimit('password', 10, HOUR, (req) => req.user.id), async (req, res) => {
     const me = req.user;
     const body = req.body || {};
-    if (!(await verifyPassword(String(body.currentPassword ?? ''), me.password_hash))) {
+    // A Google-only account sets its first password without a current one.
+    if (me.has_password && !(await verifyPassword(String(body.currentPassword ?? ''), me.password_hash))) {
       fail(401, 'bad_password', 'Your current password is not right.', { currentPassword: 'Your current password is not right.' });
     }
     const passwordError = checkPassword(body.newPassword);
@@ -383,8 +387,13 @@ export function createApi({ repo }) {
 
   api.delete('/me', signedIn, rateLimit('delete-account', 5, HOUR, (req) => req.user.id), async (req, res) => {
     const me = req.user;
-    if (!(await verifyPassword(String(req.body?.password ?? ''), me.password_hash))) {
-      fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
+    if (me.has_password) {
+      if (!(await verifyPassword(String(req.body?.password ?? ''), me.password_hash))) {
+        fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
+      }
+    } else if (String(req.body?.username ?? '').trim().replace(/^@/, '').toLowerCase() !== me.username) {
+      // No password to ask for: typing the username shows it is meant.
+      fail(400, 'confirm_username', 'Type your username to confirm.', { username: 'Type your username to confirm.' });
     }
     const { workKeys, avatarKey } = repo.deleteUser(me.id);
     for (const w of workKeys) [w.original_key, w.display_key, w.thumb_key, w.small_key].forEach(removeImage);

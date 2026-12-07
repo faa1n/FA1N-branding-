@@ -17,6 +17,8 @@ const { resetRateLimits } = await import('../server/security.js');
 const { config } = await import('../server/config.js');
 const { outbox } = await import('../server/mail.js');
 const { runDigest } = await import('../server/digest.js');
+const { googleEndpoints } = await import('../server/google.js');
+const http = await import('node:http');
 
 let server;
 let base;
@@ -235,7 +237,13 @@ describe('works', () => {
 
     const del = await c.del(`/api/works/${work.id}`);
     assert.equal(del.status, 200);
-    assert.equal((await c.get(work.images.original, { raw: true })).status, 404);
+    // Files are removed in the background, a moment after the answer.
+    let gone = 0;
+    for (let i = 0; i < 20 && gone !== 404; i += 1) {
+      gone = (await c.get(work.images.original, { raw: true })).status;
+      if (gone !== 404) await new Promise((r) => setTimeout(r, 50));
+    }
+    assert.equal(gone, 404);
     assert.equal((await c.get('/api/auth/me')).data.user.pinnedWorkId, null);
   });
 
@@ -905,5 +913,119 @@ describe('audit fixes', () => {
         assert.equal(res.status, 200, `${url} → ${res.status}`);
       }
     }
+  });
+});
+
+describe('sign in with Google', () => {
+  let fake;
+  const profiles = new Map();
+  const saved = { ...googleEndpoints };
+
+  before(async () => {
+    // A stand-in for Google: the code we send back is the key of a profile in `profiles`.
+    fake = http.createServer((req, res) => {
+      let body = '';
+      req.on('data', (d) => (body += d));
+      req.on('end', () => {
+        res.setHeader('content-type', 'application/json');
+        if (req.url === '/token') {
+          const form = new URLSearchParams(body);
+          if (form.get('client_secret') !== 'g-secret' || !form.get('code_verifier')) return res.writeHead(400).end('{}');
+          return res.end(JSON.stringify({ access_token: form.get('code') }));
+        }
+        const profile = profiles.get(String(req.headers.authorization).replace('Bearer ', ''));
+        if (!profile) return res.writeHead(401).end('{}');
+        res.end(JSON.stringify(profile));
+      });
+    });
+    await new Promise((resolve) => fake.listen(0, '127.0.0.1', resolve));
+    const at = `http://127.0.0.1:${fake.address().port}`;
+    Object.assign(googleEndpoints, { auth: `${at}/auth`, token: `${at}/token`, userinfo: `${at}/userinfo` });
+    config.google.clientId = 'g-client';
+    config.google.clientSecret = 'g-secret';
+  });
+
+  after(() => {
+    fake.close();
+    Object.assign(googleEndpoints, saved);
+    config.google.clientId = '';
+    config.google.clientSecret = '';
+  });
+
+  // Walks the whole round trip like a browser would, and returns where it ended and the session cookie.
+  async function googleSignIn(profile, { next = '', tamper = false } = {}) {
+    const key = `code-${Math.random().toString(36).slice(2)}`;
+    profiles.set(key, profile);
+    const start = await fetch(`${base}/auth/google${next ? `?next=${encodeURIComponent(next)}` : ''}`, { redirect: 'manual' });
+    assert.equal(start.status, 302);
+    const toGoogle = new URL(start.headers.get('location'));
+    assert.equal(toGoogle.searchParams.get('client_id'), 'g-client');
+    assert.equal(toGoogle.searchParams.get('code_challenge_method'), 'S256');
+    const flow = start.headers.getSetCookie().find((c) => c.startsWith('fa1n_google=')).split(';')[0];
+    const state = tamper ? 'not-the-state' : toGoogle.searchParams.get('state');
+    const back = await fetch(`${base}/auth/google/callback?code=${key}&state=${state}`, { redirect: 'manual', headers: { cookie: flow } });
+    const session = back.headers.getSetCookie().find((c) => /^fa1n_session=[^;]/.test(c));
+    return { location: back.headers.get('location'), cookie: session ? session.split(';')[0] : null };
+  }
+  const meWith = async (cookie) => (await fetch(`${base}/api/auth/me`, { headers: { cookie } })).json();
+
+  test('the button shows only once the keys are set', async () => {
+    const page = await (await fetch(`${base}/signin`)).text();
+    assert.match(page, /"google":true/);
+  });
+
+  test('a new person gets a confirmed account with a free username, and comes back to it next time', async () => {
+    const profile = { sub: 'g-1001', email: 'Noor.Designs@gmail.com', email_verified: true, name: 'Noor Haddad' };
+    const first = await googleSignIn(profile, { next: '/explore' });
+    assert.equal(first.location, '/explore');
+    const me = (await meWith(first.cookie)).user;
+    assert.equal(me.username, 'noor.designs');
+    assert.equal(me.displayName, 'Noor Haddad');
+    assert.equal(me.emailConfirmed, true);
+    assert.equal(me.hasPassword, false);
+    const again = await googleSignIn(profile);
+    assert.equal(again.location, '/@noor.designs');
+    assert.equal((await meWith(again.cookie)).user.id, me.id);
+  });
+
+  test('an existing confirmed account is joined by its e-mail and keeps its password', async () => {
+    const c = client(base);
+    await signup(c, 'hasmail');
+    const res = await googleSignIn({ sub: 'g-2002', email: 'hasmail@example.com', email_verified: true, name: 'Someone' });
+    assert.equal(res.location, '/@hasmail');
+    assert.equal((await meWith(res.cookie)).user.hasPassword, true);
+    assert.equal((await c.get('/api/auth/me')).data.user.username, 'hasmail', 'its other sessions stay signed in');
+  });
+
+  test('an unconfirmed account taken over by Google loses the password someone else may have set', async () => {
+    const squatter = client(base);
+    await signup(squatter, 'victim', { confirm: false });
+    const res = await googleSignIn({ sub: 'g-3003', email: 'victim@example.com', email_verified: true, name: 'Real Owner' });
+    const me = (await meWith(res.cookie)).user;
+    assert.equal(me.emailConfirmed, true);
+    assert.equal(me.hasPassword, false);
+    assert.equal((await squatter.get('/api/auth/me')).data.user, null, 'the earlier session is signed out');
+    const tryOld = await client(base).post('/api/auth/signin', { json: { login: 'victim', password: 'correct horse battery' } });
+    assert.equal(tryOld.status, 401);
+  });
+
+  test('Google must vouch for the e-mail, and the state must match', async () => {
+    assert.equal((await googleSignIn({ sub: 'g-4004', email: 'x@example.com', email_verified: false })).location, '/signin?error=google_email');
+    const tampered = await googleSignIn({ sub: 'g-4005', email: 'y@example.com', email_verified: true }, { tamper: true });
+    assert.equal(tampered.location, '/signin?error=google_failed');
+    assert.equal(tampered.cookie, null);
+    assert.equal((await googleSignIn({ sub: 'g-4006', email: 'z@example.com', email_verified: true }, { next: '/\\evil.example' })).location.startsWith('/@z'), true);
+  });
+
+  test('a Google-only account adds a password, and deletes itself by typing its username', async () => {
+    const res = await googleSignIn({ sub: 'g-5005', email: 'leaver@example.com', email_verified: true, name: 'Leaver' });
+    const headers = { cookie: res.cookie, origin: base, 'x-requested-with': 'fa1n', 'content-type': 'application/json' };
+    const del = (body) => fetch(`${base}/api/me`, { method: 'DELETE', headers, body: JSON.stringify(body) });
+    assert.equal((await del({ username: 'someone-else' })).status, 400);
+    const pw = await fetch(`${base}/api/me/password`, { method: 'POST', headers, body: JSON.stringify({ newPassword: 'a fresh long secret' }) });
+    assert.equal(pw.status, 200);
+    assert.equal((await meWith(res.cookie)).user.hasPassword, true);
+    assert.equal((await del({ username: 'leaver' })).status, 401, 'with a password set, the password is asked for again');
+    assert.equal((await del({ password: 'a fresh long secret' })).status, 200);
   });
 });

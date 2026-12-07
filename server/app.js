@@ -6,6 +6,7 @@ import { createApi } from './api.js';
 import { sessionMiddleware } from './auth.js';
 import { config } from './config.js';
 import { UPLOADS_DIR } from './images.js';
+import { createGoogleRoutes } from './google.js';
 import { createPages, renderNotFound, renderPage } from './pages.js';
 import { createRepo } from './repo.js';
 import { mediaHeaders, securityHeaders } from './security.js';
@@ -38,6 +39,7 @@ export function createApp({ db }) {
 
   app.use(sessionMiddleware(repo));
   app.use('/api', createApi({ repo }));
+  app.use(createGoogleRoutes({ repo }));
 
   // Uploaded images: file names are random and never reused, so they can be cached for good.
   app.use(

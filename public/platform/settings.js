@@ -122,9 +122,9 @@ function render(user) {
               <label class="fx-field"><span class="fx-label">E-mail</span>
                 <input class="fx-input" type="email" name="email" autocomplete="email" autocapitalize="off" spellcheck="false" required value="${user.email}">
                 <p class="fx-error" data-error="email"></p></label>
-              <label class="fx-field"><span class="fx-label">Your password</span>
+              ${user.hasPassword ? h`<label class="fx-field"><span class="fx-label">Your password</span>
                 <input class="fx-input" type="password" name="password" autocomplete="current-password" required>
-                <p class="fx-error" data-error="password"></p></label>
+                <p class="fx-error" data-error="password"></p></label>` : ''}
             </div>
             <p class="fx-error" data-error="form"></p>
             <div class="fx-formbar"><button class="fx-btn" type="submit">Change e-mail</button></div>
@@ -140,20 +140,20 @@ function render(user) {
 
         <section class="fx-panel" id="password" aria-labelledby="password-title">
           <h2 id="password-title">Password</h2>
-          <p>Changing it signs you out on every other device.</p>
+          <p>${user.hasPassword ? 'Changing it signs you out on every other device.' : 'You sign in with Google. Add a password to also sign in with your e-mail or username.'}</p>
           <form class="fx-form" data-form="password" novalidate>
             <input type="text" name="username" autocomplete="username" value="${user.email}" hidden>
             <div class="fx-cols">
-              <label class="fx-field"><span class="fx-label">Current password</span>
+              ${user.hasPassword ? h`<label class="fx-field"><span class="fx-label">Current password</span>
                 <input class="fx-input" type="password" name="currentPassword" autocomplete="current-password" required>
-                <p class="fx-error" data-error="currentPassword"></p></label>
+                <p class="fx-error" data-error="currentPassword"></p></label>` : ''}
               <label class="fx-field"><span class="fx-label">New password</span>
                 <input class="fx-input" type="password" name="newPassword" autocomplete="new-password" minlength="8" required>
                 <span class="fx-hint">At least 8 characters.</span>
                 <p class="fx-error" data-error="newPassword"></p></label>
             </div>
             <p class="fx-error" data-error="form"></p>
-            <div class="fx-formbar"><button class="fx-btn" type="submit">Change password</button></div>
+            <div class="fx-formbar"><button class="fx-btn" type="submit">${user.hasPassword ? 'Change password' : 'Add password'}</button></div>
           </form>
         </section>
 
@@ -445,9 +445,9 @@ function wireEmail() {
     showErrors(form, null);
     busy(submit, true);
     try {
-      const res = await api('PATCH', '/me/email', { email: form.email.value, password: form.password.value });
+      const res = await api('PATCH', '/me/email', { email: form.email.value, password: form.password?.value });
       setMe(res.user);
-      form.password.value = '';
+      if (form.password) form.password.value = '';
       form.email.value = res.user.email;
       if (!res.changed) toast('That is already your e-mail.');
       else if (needsConfirmation(res.user)) toast(`E-mail changed. Open the link we sent to ${res.user.email} to confirm it.`, { duration: 6000 });
@@ -468,7 +468,14 @@ function wirePassword() {
     showErrors(form, null);
     busy(submit, true);
     try {
-      await api('POST', '/me/password', { currentPassword: form.currentPassword.value, newPassword: form.newPassword.value });
+      const first = !form.currentPassword;
+      await api('POST', '/me/password', { currentPassword: form.currentPassword?.value, newPassword: form.newPassword.value });
+      if (first) {
+        // The form now needs the current-password field: draw the page again with the account as it is.
+        toast('Password added. You can sign in with it or with Google.');
+        setTimeout(() => location.reload(), 1200);
+        return;
+      }
       form.currentPassword.value = '';
       form.newPassword.value = '';
       toast('Password changed. Other devices are signed out.');
@@ -491,9 +498,9 @@ function deleteAccount(user) {
       <form class="fx-form" novalidate>
         <label class="fx-field"><span class="fx-label"><span>Type ${user.username} to confirm</span></span>
           <input class="fx-input" name="confirm" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
-        <label class="fx-field"><span class="fx-label">Your password</span>
+        ${user.hasPassword ? h`<label class="fx-field"><span class="fx-label">Your password</span>
           <input class="fx-input" type="password" name="password" autocomplete="current-password" required>
-          <p class="fx-error" data-error="password"></p></label>
+          <p class="fx-error" data-error="password"></p></label>` : ''}
         <p class="fx-error" data-error="form"></p>
         <div class="fx-sheet__actions">
           <button class="fx-btn" type="button" data-cancel>Keep my account</button>
@@ -504,10 +511,10 @@ function deleteAccount(user) {
   const form = $('form', sheet.body);
   const submit = $('[type="submit"]', form);
   const ready = () => {
-    submit.disabled = form.confirm.value.trim().toLowerCase() !== user.username || !form.password.value;
+    submit.disabled = form.confirm.value.trim().toLowerCase() !== user.username || (form.password && !form.password.value);
   };
   form.confirm.addEventListener('input', ready);
-  form.password.addEventListener('input', ready);
+  form.password?.addEventListener('input', ready);
   $('[data-cancel]', form).addEventListener('click', () => sheet.close());
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -515,7 +522,7 @@ function deleteAccount(user) {
     showErrors(form, null);
     busy(submit, true);
     try {
-      await api('DELETE', '/me', { password: form.password.value });
+      await api('DELETE', '/me', { password: form.password?.value, username: form.confirm.value });
       setMe(null);
       location.href = '/?goodbye=1';
     } catch (err) {

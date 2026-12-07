@@ -146,6 +146,13 @@ const MIGRATIONS = [
   `
   ALTER TABLE works ADD COLUMN small_key TEXT;
   `,
+  // 5: Sign in with Google. google_sub is Google's id for the person; has_password is 0 for accounts that
+  // came from Google and never chose a password (they can set one from Settings or by a reset link).
+  `
+  ALTER TABLE users ADD COLUMN google_sub TEXT;
+  ALTER TABLE users ADD COLUMN has_password INTEGER NOT NULL DEFAULT 1;
+  CREATE UNIQUE INDEX users_google ON users(google_sub) WHERE google_sub IS NOT NULL;
+  `,
 ];
 
 export function openDatabase(file = path.join(config.dataDir, 'fa1n.db')) {
