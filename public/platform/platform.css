@@ -66,7 +66,7 @@
   --fx-halo: 0 0 0 3px rgba(237, 235, 230, 0.16);
 
   --fx-page-max: 1320px;
-  --fx-gutter: clamp(20px, 4vw, 56px);
+  --fx-gutter: max(clamp(20px, 4vw, 56px), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px));
   --fx-top: 68px;
 }
 
@@ -124,6 +124,42 @@
 .fx-page :focus-visible {
   outline: 2px solid var(--fx-cream);
   outline-offset: 3px;
+}
+
+/* ───────────── Touch ─────────────
+   No grey flash on tap (every control has its own pressed state), no text inflation when a phone turns,
+   no double-tap zoom wait on controls, and no text selection or callout when a control is held. */
+
+.fx-page,
+.fx-scrim,
+.fx-menu,
+.fx-toasts {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fx-page {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+:where(.fx-page, .fx-scrim, .fx-menu, .fx-wnav, .fx-stage-account) :where(a, button, label, select, summary, [role="button"]) {
+  touch-action: manipulation;
+}
+
+:where(.fx-page, .fx-scrim, .fx-menu, .fx-wnav, .fx-stage-account) :where(button, .fx-btn, .fx-chip, .fx-bell, .fx-tab, .fx-back, .fx-collection, [role="tab"], [role="menuitem"]) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Phones in any orientation: 16px fields, or Safari zooms the page into them */
+@media (pointer: coarse) {
+  .fx-input,
+  .fx-textarea,
+  .fx-select,
+  .fx-prefix > span {
+    font-size: 16px;
+  }
 }
 
 .fx-skip {
@@ -785,9 +821,11 @@ select.fx-select option {
   cursor: pointer;
 }
 
-.fx-pw button:hover {
-  color: var(--fx-white);
-  background: rgba(237, 235, 230, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  .fx-pw button:hover {
+    color: var(--fx-white);
+    background: rgba(237, 235, 230, 0.06);
+  }
 }
 
 /* Segmented control: Latest · Most appreciated · Following, Public · Unlisted */
@@ -1061,11 +1099,23 @@ select.fx-select option {
   color: var(--fx-text-2);
 }
 
-.fx-menu a:hover,
-.fx-menu button:hover,
 .fx-menu a:focus-visible,
 .fx-menu button:focus-visible {
   outline: none;
+  background: rgba(237, 235, 230, 0.08);
+  color: var(--fx-white);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-menu a:hover,
+  .fx-menu button:hover {
+    background: rgba(237, 235, 230, 0.08);
+    color: var(--fx-white);
+  }
+}
+
+.fx-menu a:active,
+.fx-menu button:active {
   background: rgba(237, 235, 230, 0.08);
   color: var(--fx-white);
 }
@@ -1083,6 +1133,7 @@ select.fx-select option {
   position: fixed;
   inset: 0;
   z-index: 3000;
+  overscroll-behavior: contain;
   display: grid;
   place-items: center;
   padding: 24px;
@@ -1168,9 +1219,11 @@ select.fx-select option {
   height: 16px;
 }
 
-.fx-sheet__close:hover {
-  color: var(--fx-white);
-  border-color: rgba(237, 235, 230, 0.45);
+@media (hover: hover) and (pointer: fine) {
+  .fx-sheet__close:hover {
+    color: var(--fx-white);
+    border-color: rgba(237, 235, 230, 0.45);
+  }
 }
 
 .fx-sheet__close:active {
@@ -1400,6 +1453,15 @@ select.fx-select option {
   }
 }
 
+.fx-tile:active .fx-tile__mat {
+  border-color: var(--fx-hair-2);
+}
+
+.fx-tile:active .fx-tile__art {
+  transform: translate(-50%, -50%) scale(0.97);
+  transition-duration: 160ms;
+}
+
 .fx-tile:focus-visible {
   outline: none;
 }
@@ -1593,8 +1655,32 @@ select.fx-select option {
   letter-spacing: 0.2em;
 }
 
-.fx-foot a:hover {
+@media (hover: hover) and (pointer: fine) {
+  .fx-foot a:hover {
+    color: var(--fx-cream);
+  }
+}
+
+.fx-foot a:active {
   color: var(--fx-cream);
+}
+
+/* Touch: each footer link gets a full finger's height */
+@media (pointer: coarse) {
+  .fx-foot {
+    padding-top: 16px;
+    padding-bottom: 18px;
+  }
+
+  .fx-foot nav {
+    gap: 0 20px;
+  }
+
+  .fx-foot nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
 /* ───────────── Explore ───────────── */
@@ -1735,9 +1821,11 @@ select.fx-select option {
   max-width: 28ch;
 }
 
-.fx-meta-row a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .fx-meta-row a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .fx-profile-actions {
@@ -1931,9 +2019,11 @@ select.fx-select option {
   font: 500 12px/1.2 var(--fx-font-ui);
 }
 
-.fx-author a:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .fx-author a:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .fx-actions {
@@ -2092,10 +2182,16 @@ select.fx-select option {
   height: 16px;
 }
 
-.fx-settings__nav a:hover,
 .fx-settings__nav a[aria-current="true"] {
   color: var(--fx-cream);
   background: rgba(237, 235, 230, 0.06);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-settings__nav a:hover {
+    color: var(--fx-cream);
+    background: rgba(237, 235, 230, 0.06);
+  }
 }
 
 .fx-settings__body {
@@ -2357,9 +2453,11 @@ select.fx-select option {
   transition: color 160ms var(--fx-ease-out), background 160ms var(--fx-ease-out);
 }
 
-.fx-wnav__link:hover {
-  color: var(--fx-white);
-  background: rgba(237, 235, 230, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  .fx-wnav__link:hover {
+    color: var(--fx-white);
+    background: rgba(237, 235, 230, 0.06);
+  }
 }
 
 /* Editor stage: Publish sits beside Download PNG, the account at the end of the row */
@@ -2377,9 +2475,11 @@ select.fx-select option {
   transition: color 160ms var(--fx-ease-out), background 160ms var(--fx-ease-out);
 }
 
-#root>div>div:last-child>div:first-child>a.fx-stage-link:hover {
-  color: var(--fx-white);
-  background: rgba(237, 235, 230, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  #root>div>div:last-child>div:first-child>a.fx-stage-link:hover {
+    color: var(--fx-white);
+    background: rgba(237, 235, 230, 0.06);
+  }
 }
 
 #root>div>div:last-child>div:first-child>button.fx-publish {
@@ -2666,10 +2766,12 @@ select.fx-select option {
   text-decoration: none;
 }
 
-.fx-mod__title h2 a:hover {
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
+@media (hover: hover) and (pointer: fine) {
+  .fx-mod__title h2 a:hover {
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
 }
 
 .fx-mod__title p {
@@ -2835,9 +2937,11 @@ select.fx-select option {
   white-space: nowrap;
 }
 
-.fx-mod__top a:hover b {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .fx-mod__top a:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .fx-mod__top small {
@@ -3029,6 +3133,12 @@ p.fx-email-status::before {
     --art-max-h: 62vh;
   }
 
+  @supports (height: 1svh) {
+    .fx-work__stage .fx-art {
+      --art-max-h: 62svh;
+    }
+  }
+
   .fx-settings {
     grid-template-columns: 1fr;
     gap: 24px;
@@ -3086,6 +3196,7 @@ p.fx-email-status::before {
     border-bottom: 0;
     max-height: 94dvh;
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding-bottom: calc(24px + env(safe-area-inset-bottom));
     animation-name: fxSheetUp;
   }
@@ -3121,12 +3232,33 @@ p.fx-email-status::before {
     display: none !important;
   }
 
+  /* Phones: Publish is the lit, labelled action. Download PNG moves in front of it and shows only its
+     arrow; its name stays for screen readers. */
   #root>div>div:last-child>div:first-child>button.fx-publish {
-    font-size: 0 !important;
-    gap: 0 !important;
+    order: 2;
+    background: linear-gradient(180deg, #F4F2ED, #E0DDD6) !important;
+    border-color: rgba(237, 235, 230, 0.45) !important;
+    color: var(--fx-black) !important;
+    box-shadow: var(--fx-shadow-cream) !important;
+  }
+
+  #root>div>div:last-child>div:first-child>button:not(.fx-publish) {
+    order: 1;
     width: 36px;
     padding: 0 !important;
+    gap: 0 !important;
     justify-content: center;
+    font-size: 0 !important;
+    background: linear-gradient(180deg, rgba(237, 235, 230, 0.1), rgba(237, 235, 230, 0.03)) !important;
+    border: 1px solid rgba(237, 235, 230, 0.3) !important;
+    color: var(--fx-cream) !important;
+    box-shadow: inset 0 1px 0 rgba(237, 235, 230, 0.12), 0 10px 24px -14px rgba(0, 0, 0, 0.8) !important;
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+  }
+
+  .fx-stage-account {
+    order: 3;
   }
 
   .fx-stage-account .fx-chip {
@@ -3149,6 +3281,18 @@ p.fx-email-status::before {
      drops it there (the welcome screen and every page footer still carry it) */
   html.fx-studio #root>div>div:last-child::after {
     content: none !important;
+  }
+}
+
+@media (max-width: 900px) and (hover: hover) and (pointer: fine) {
+  #root>div>div:last-child>div:first-child>button.fx-publish:hover {
+    background: linear-gradient(180deg, #FFFFFF, #ECE9E3) !important;
+    border-color: rgba(237, 235, 230, 0.45) !important;
+  }
+
+  #root>div>div:last-child>div:first-child>button:not(.fx-publish):hover {
+    background: linear-gradient(180deg, rgba(237, 235, 230, 0.16), rgba(237, 235, 230, 0.06)) !important;
+    border-color: rgba(237, 235, 230, 0.55) !important;
   }
 }
 
@@ -3253,7 +3397,8 @@ p.fx-email-status::before {
 }
 
 @media (max-width: 420px) {
-  .fx-account .fx-btn--signup {
+  .fx-account .fx-btn--signup,
+  .fx-wnav .fx-btn--signup {
     display: none;
   }
 }
@@ -3421,9 +3566,11 @@ p.fx-email-status::before {
   text-decoration: none;
 }
 
-.fx-note__text a:hover {
-  text-decoration: underline;
-  text-underline-offset: 3px;
+@media (hover: hover) and (pointer: fine) {
+  .fx-note__text a:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
 
 .fx-note__text time {
@@ -3693,8 +3840,10 @@ p.fx-email-status::before {
   text-underline-offset: 3px;
 }
 
-.fx-facts__link:hover {
-  text-decoration-color: currentColor;
+@media (hover: hover) and (pointer: fine) {
+  .fx-facts__link:hover {
+    text-decoration-color: currentColor;
+  }
 }
 
 /* ───────────── The Arrange sheet (your own profile) ───────────── */
@@ -3993,5 +4142,425 @@ p.fx-email-status::before {
   .fx-social svg,
   .fx-icon-btn {
     transition-property: color, background-color, border-color !important;
+  }
+}
+
+/* ═════════════ Phones: the tab bar ═════════════
+   The main places move to the bottom edge, in reach of the thumb. Its top edge is the same ruler as the
+   top bar's, and the current place is lit on it. The top bar keeps the wordmark and the account. */
+
+.fx-tabbar {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .fx-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    padding: 0 max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
+    background: linear-gradient(180deg, rgba(11, 11, 12, 0.62), rgba(11, 11, 12, 0.88));
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  .fx-tabbar::before,
+  .fx-workbar::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 7px;
+    pointer-events: none;
+    border-top: 1px solid var(--fx-grid-major);
+    background:
+      repeating-linear-gradient(90deg, rgba(237, 235, 230, 0.3) 0 1px, transparent 1px 120px) 0 0 / 100% 7px no-repeat,
+      repeating-linear-gradient(90deg, var(--fx-grid-major) 0 1px, transparent 1px 24px) 0 0 / 100% 4px no-repeat;
+  }
+
+  .fx-tab {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    height: 58px;
+    padding: 4px 2px 0;
+    color: var(--fx-text-3);
+    text-decoration: none;
+    font: 600 10px/1 var(--fx-font-ui);
+    letter-spacing: 0.02em;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    transition: color 160ms var(--fx-ease-out);
+  }
+
+  .fx-tab > svg {
+    width: 22px;
+    height: 22px;
+    transition: transform 360ms var(--fx-spring), filter 200ms var(--fx-ease-out);
+  }
+
+  .fx-tab > .fx-avatar {
+    --size: 24px;
+    transition: transform 360ms var(--fx-spring), box-shadow 200ms var(--fx-ease-out);
+  }
+
+  .fx-tab > span:not(.fx-avatar) {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fx-tab:active > svg,
+  .fx-tab:active > .fx-avatar {
+    transform: scale(0.88);
+    transition-duration: 120ms;
+  }
+
+  .fx-tab[aria-current="page"] {
+    color: var(--fx-cream);
+  }
+
+  .fx-tab[aria-current="page"] > svg {
+    filter: drop-shadow(0 0 8px rgba(237, 235, 230, 0.45));
+  }
+
+  .fx-tab[aria-current="page"] > .fx-avatar {
+    box-shadow: 0 0 0 1.5px var(--fx-cream), 0 0 10px rgba(237, 235, 230, 0.45);
+  }
+
+  /* The lit mark on the ruler, above the current place */
+  .fx-tab[aria-current="page"]::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 24px;
+    height: 2px;
+    margin-left: -12px;
+    border-radius: 0 0 2px 2px;
+    background: var(--fx-cream);
+    box-shadow: 0 0 10px rgba(237, 235, 230, 0.55);
+  }
+
+  .fx-tab__count {
+    position: absolute;
+    top: 6px;
+    left: calc(50% + 5px);
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 999px;
+    background: var(--fx-cream);
+    box-shadow: 0 0 0 2px var(--fx-black);
+    color: var(--fx-black);
+    font: 700 10px/18px var(--fx-font-ui);
+    letter-spacing: 0;
+    text-align: center;
+    animation: fxBellIn 420ms var(--fx-spring) both;
+  }
+
+  .has-tabbar {
+    box-sizing: border-box;
+    padding-bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+
+  .has-tabbar .fx-toasts {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+
+  /* The top bar hands its places to the tab bar: the wordmark and the account stay */
+  .has-tabbar .fx-nav,
+  .has-tabbar .fx-bell,
+  .has-tabbar .fx-account .fx-btn--quiet {
+    display: none;
+  }
+
+  .has-tabbar .fx-account .fx-btn--signup {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 640px) and (prefers-reduced-motion: reduce) {
+  .fx-tab__count {
+    animation: none;
+  }
+
+  .fx-tab > svg,
+  .fx-tab > .fx-avatar {
+    transition: none;
+  }
+}
+
+/* ═════════════ Phones: a work page ═════════════
+   Appreciate, Share and Save stay in reach along the bottom edge (the panel keeps them on wider
+   screens), and the top bar gets a way back, since this page has no tab bar. */
+
+.fx-workbar,
+.fx-back {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .fx-workbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    display: flex;
+    gap: 8px;
+    padding: 10px max(14px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    background: linear-gradient(180deg, rgba(11, 11, 12, 0.62), rgba(11, 11, 12, 0.88));
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+
+  .fx-workbar .fx-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 14px;
+  }
+
+  .fx-workbar .fx-appreciate {
+    flex: 1.5 1 0;
+  }
+
+  .has-workbar {
+    box-sizing: border-box;
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+  }
+
+  .has-workbar .fx-toasts {
+    bottom: calc(80px + env(safe-area-inset-bottom));
+  }
+
+  .fx-work__panel .fx-actions {
+    display: none;
+  }
+
+  .fx-topbar.has-back {
+    grid-template-columns: auto auto 1fr;
+    gap: 6px;
+  }
+
+  .fx-topbar.has-back .fx-nav {
+    display: none;
+  }
+
+  .fx-back {
+    display: inline-grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -10px;
+    border-radius: 50%;
+    color: var(--fx-cream);
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    transition: background-color 160ms var(--fx-ease-out), transform 360ms var(--fx-spring);
+  }
+
+  .fx-back svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .fx-back:active {
+    background: rgba(237, 235, 230, 0.08);
+    transform: scale(0.92);
+    transition-duration: 120ms;
+  }
+}
+
+/* The narrowest phones: the star and the count say it; the word stays for screen readers */
+@media (max-width: 360px) {
+  .fx-workbar .fx-appreciate > span:first-of-type {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* ═════════════ Phones: a profile ═════════════
+   The portrait sits beside the name, the four figures share one line of the ruler and the featured work
+   becomes a card, so the works begin within the first screen. */
+
+@media (max-width: 640px) {
+  .fx-profile-head {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 10px 18px;
+    padding: 28px 0 8px;
+  }
+
+  .fx-profile-id {
+    display: contents;
+  }
+
+  .fx-profile-head .fx-orbit {
+    grid-row: span 2;
+    margin: 8px 8px 8px 6px;
+  }
+
+  .fx-profile-head .fx-avatar--xl {
+    --size: 64px;
+  }
+
+  .fx-profile-head .fx-handle {
+    align-self: end;
+  }
+
+  .fx-profile-id .fx-display {
+    align-self: start;
+    font-size: clamp(28px, 8.4vw, 34px);
+  }
+
+  .fx-profile-id > :not(.fx-handle):not(.fx-display) {
+    grid-column: 1 / -1;
+  }
+
+  .fx-profile-head .fx-bio {
+    margin: 6px 0 0;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .fx-profile-head .fx-meta-row {
+    margin: 0;
+    gap: 8px 18px;
+    font-size: 12px;
+  }
+
+  .fx-profile-actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding-top: 6px;
+  }
+
+  .fx-profile-actions .fx-btn {
+    --fx-btn-h: 40px;
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 0 14px;
+  }
+
+  .fx-stats {
+    grid-template-columns: repeat(4, auto);
+    justify-content: space-between;
+    margin-top: 8px;
+  }
+
+  .fx-stats > div:nth-child(n) {
+    gap: 7px;
+    padding: 16px 0 14px 12px;
+    border-top: 0;
+    border-left: 1px solid var(--fx-hair);
+  }
+
+  .fx-stats > div:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .fx-stats dt {
+    font-size: 9.5px;
+    letter-spacing: 0.12em;
+  }
+
+  .fx-stats dd {
+    font-size: 22px;
+  }
+
+  .fx-featured {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    align-items: center;
+    gap: 6px 18px;
+    margin: 14px 0 44px;
+  }
+
+  .fx-featured__stage {
+    padding: 14px 6px;
+  }
+
+  .fx-featured__stage .fx-art {
+    --art-max-h: 210px;
+  }
+
+  .fx-featured__stage .fx-art::before {
+    inset: -9px;
+  }
+
+  .fx-featured__stage .fx-art::after {
+    content: none;
+  }
+
+  .fx-featured__text {
+    gap: 10px;
+  }
+
+  .fx-featured__text .fx-title {
+    font-size: 22px;
+  }
+
+  .fx-featured__text .fx-caption,
+  .fx-featured__text .fx-facts {
+    display: none;
+  }
+
+  .fx-featured__text .fx-btn {
+    --fx-btn-h: 38px;
+    padding: 0 14px;
+  }
+
+  /* Publishing: the poster stays in view without taking half the screen */
+  .fx-publish-sheet__art {
+    padding: 24px 20px 54px;
+  }
+
+  .fx-publish-sheet__art .fx-art {
+    --art-max-h: min(170px, 22svh);
+  }
+
+  .fx-publish-sheet__body {
+    gap: 16px;
+    padding: 22px 20px 20px;
+  }
+
+  .fx-publish-sheet__body h2 {
+    font-size: 26px;
+  }
+}
+
+/* The narrowest phones: the figures go back to two by two */
+@media (max-width: 350px) {
+  .fx-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-content: stretch;
+  }
+
+  .fx-stats > div:nth-child(3) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .fx-stats > div:nth-child(n + 3) {
+    border-top: 1px solid var(--fx-hair);
   }
 }

@@ -3,6 +3,7 @@ import {
   $$,
   api,
   avatar,
+  copyWidth,
   formatCount,
   formatDate,
   getMe,
@@ -40,7 +41,8 @@ function featured(w) {
     <section class="fx-featured" aria-labelledby="featured-title">
       <div class="fx-featured__stage">
         <a class="fx-art" href="${w.url}" style="--ratio:${w.width / w.height};--tone:${w.tone || '#1c1c1e'}" data-size="${sizeLabel(w.width, w.height)}" aria-label="${w.title}">
-          <img src="${w.images.display}" alt="${w.title}" decoding="async" width="${w.width}" height="${w.height}">
+          <img src="${w.images.display}" srcset="${w.images.thumb} ${copyWidth(w, 800)}w, ${w.images.display} ${copyWidth(w, 1600)}w"
+            sizes="(max-width: 640px) 40vw, 50vw" alt="${w.title}" decoding="async" width="${w.width}" height="${w.height}">
         </a>
       </div>
       <div class="fx-featured__text">

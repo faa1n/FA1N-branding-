@@ -21,7 +21,22 @@ The Studio is the original poster editor, kept exactly as it was. Around it sits
 | `/admin` | **Moderation**, for admins only: the site's numbers (accounts, works, views, appreciations, most viewed), then reported works with the reasons; keep, remove, or suspend the author. |
 | `/terms`, `/privacy` | Starting texts for the rules and the privacy notice. Read them before launch. |
 
-Link previews (Open Graph) show the poster for works and profiles. There is also `/sitemap.xml`, `robots.txt` and `/healthz` for uptime checks.
+Link previews (Open Graph) show the poster for works and profiles. There is also `/sitemap.xml`, `robots.txt` and `/healthz` for uptime checks. `/manifest.webmanifest`, `/sw.js` and `/offline` make the site installable as an app (below).
+
+## On phones
+
+Most visitors will come from a link opened on a phone, so the platform pages are laid out for the thumb first:
+
+- **A tab bar** along the bottom (Studio, Explore, Notifications with the number of new ones, your profile; Sign in when signed out) replaces the links in the top bar.
+- **A work page** keeps Appreciate, Share and Save in a bar at the bottom, with a back arrow in the top bar. **Save** opens the phone's share sheet with the full-size PNG, so it goes straight to Photos (or Files, or any app). Where a browser cannot share files, it downloads instead.
+- **A profile** is compact: portrait, name, counts and buttons fit in the top of the screen, and the works start on the first screen.
+- **Grids** load a small copy of each poster (560 px on the long side), under half the thumbnail's weight. Each tile tells the browser its real width, so every phone up to 440 px wide takes the small copy, even on a 3x screen; wider screens get the thumbnail.
+- **Touch** behaves like an app: no grey flash on tap, no hover effects that stay stuck after a tap, every control answers the moment it is pressed, typing in a field never zooms the page, sheets scroll without moving the page behind them, and the bars stay clear of the notch and the home indicator.
+- **It installs as an app.** On iPhone: Share → Add to Home Screen. On Android, Chrome offers it, and the account menu shows **Install the app**. It opens full screen with its own icon; without a connection it shows a short offline page instead of the browser's error, and reloads by itself when the connection is back.
+
+The Studio keeps the original editor's own phone layout. On a phone its top row puts Publish first, then Download PNG as an icon, then the account.
+
+Installing, the offline page and Save to Photos need HTTPS (or `localhost`): browsers switch them off on a plain `http://` address. On the real site they just work.
 
 ## Run it on your computer
 
@@ -40,6 +55,14 @@ Open <http://localhost:3000>. The database and uploaded images are kept in `data
 Without e-mail settings, confirmation and password-reset links are printed in the terminal instead of being sent.
 
 Run the tests with `npm test`.
+
+**On your phone, over the same Wi-Fi.** The dev server only answers this computer. To open it from a phone, start it on every interface and give it the computer's address on the network (on a Mac, `ipconfig getifaddr en0` prints it):
+
+```bash
+HOST=0.0.0.0 PUBLIC_URL=http://192.168.1.20:3000 npm run dev
+```
+
+Then open `http://192.168.1.20:3000` on the phone (your own address in both places). Anyone on that Wi-Fi can reach it while it runs. Layout, touch, the tab bars and the keyboard can all be tried this way; installing and Save to Photos need the HTTPS site (see above).
 
 ## Settings
 
@@ -131,13 +154,14 @@ STAMP=$(date +%F-%H%M); docker compose exec app node scripts/backup.js /tmp/$STA
 
 ## How publishing works
 
-The editor draws the poster in the browser. **Publish** takes the editor's own canvas, the exact image **Download PNG** gives, and makes three files on the device:
+The editor draws the poster in the browser. **Publish** takes the editor's own canvas, the exact image **Download PNG** gives, and makes four files on the device:
 
 - the **original** PNG, at full size, which visitors can download;
 - a **display** copy (WebP, JPEG where WebP is missing), at most 1600 px on the long side;
-- a **thumbnail** JPEG, at most 800 px, used in grids and link previews.
+- a **thumbnail** JPEG, at most 800 px, used in grids on wide screens and in link previews;
+- a **small** copy (WebP, JPEG where WebP is missing), at most 560 px, used in grids and lists on phones. Works published before it existed have none and use their thumbnail.
 
-The photo you started from never leaves your device; only the finished poster is uploaded. The server checks each file's real type from its first bytes, the sizes, and that the three files have the same shape.
+The photo you started from never leaves your device; only the finished poster is uploaded. The server checks each file's real type from its first bytes, the sizes, and that all the files have the same shape.
 
 ## Project layout
 
@@ -147,6 +171,7 @@ public/              what the browser gets
   assets/            the prebuilt editor bundle (there is no source project; it is patched by hand)
   platform/          accounts, profiles, works, Explore, Publish, moderation: plain JS modules and platform.css
   *.html             page shells the server fills in (title, link previews, the data the page needs)
+  sw.js, icon-*.png  the installed app: its service worker (only the offline page is cached) and home-screen icons
 server/              Express app: API, pages, sign-in, uploads, SQLite (node:sqlite)
 scripts/             backup, make-admin
 test/                API tests (node --test)

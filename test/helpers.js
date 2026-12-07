@@ -96,7 +96,7 @@ export function client(base) {
   };
 }
 
-export function workForm({ w = 400, h = 500, title = 'Test poster', caption = '', visibility = 'public', pin = false } = {}) {
+export function workForm({ w = 400, h = 500, title = 'Test poster', caption = '', visibility = 'public', pin = false, small = false } = {}) {
   const form = new FormData();
   form.append('title', title);
   form.append('caption', caption);
@@ -106,5 +106,6 @@ export function workForm({ w = 400, h = 500, title = 'Test poster', caption = ''
   form.append('original', new Blob([makePng(w, h)], { type: 'image/png' }), 'poster.png');
   form.append('display', new Blob([makePng(Math.round(w / 2), Math.round(h / 2))], { type: 'image/png' }), 'display.png');
   form.append('thumb', new Blob([makePng(Math.round(w / 4), Math.round(h / 4))], { type: 'image/png' }), 'thumb.png');
+  if (small) form.append('small', new Blob([makePng(Math.round(w / 8), Math.round(h / 8))], { type: 'image/png' }), 'small.png');
   return form;
 }

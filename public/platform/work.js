@@ -26,7 +26,8 @@ import {
   toast,
 } from './core.js';
 
-initPage();
+// A work page has its own bar along the bottom on phones (Appreciate, Share, Save) instead of the tab bar.
+initPage({ tabbar: false });
 
 const root = $('#work');
 const workId = location.pathname.split('/')[2];
@@ -109,37 +110,89 @@ function render() {
         </section>`
       : ''}`);
 
+  renderBar();
   revealImages(root);
   wire();
 }
 
+// Phones: the actions stay in reach along the bottom edge while the poster and its details scroll.
+function renderBar() {
+  const { viewer } = state;
+  let bar = $('.fx-workbar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.className = 'fx-workbar';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', 'This work');
+    document.body.appendChild(bar);
+    document.body.classList.add('has-workbar');
+  }
+  bar.innerHTML = String(h`
+    ${viewer.isOwner ? '' : appreciateButton()}
+    <button class="fx-btn" type="button" data-share>${icon.share()}<span>Share</span></button>
+    <button class="fx-btn" type="button" data-save>${icon.download()}<span>Save</span></button>`);
+}
+
+// Phones have no tab bar here, so the top bar gets a way back: to the page they came from on this
+// site (scrolled where they left it), or to Explore when they arrived from elsewhere.
+function addBack() {
+  const bar = $('.fx-topbar');
+  if (!bar) return;
+  const back = document.createElement('a');
+  back.className = 'fx-back';
+  back.href = '/explore';
+  back.setAttribute('aria-label', 'Back');
+  back.innerHTML = String(icon.back());
+  back.addEventListener('click', (e) => {
+    let fromHere = false;
+    try {
+      fromHere = new URL(document.referrer).origin === location.origin;
+    } catch {
+      fromHere = false;
+    }
+    if (fromHere && history.length > 1) {
+      e.preventDefault();
+      history.back();
+    }
+  });
+  bar.prepend(back);
+  bar.classList.add('has-back');
+}
+
+addBack();
+
 function wire() {
   const { work, viewer } = state;
 
-  $('[data-share]', root).addEventListener('click', () => share({ url: work.url, title: `${work.title} by ${work.author.displayName}` }));
+  const shareIt = () => share({ url: work.url, title: `${work.title} by ${work.author.displayName}` });
+  document.querySelectorAll('[data-share]').forEach((b) => b.addEventListener('click', shareIt));
+  $('[data-save]')?.addEventListener('click', (e) => save(e.currentTarget));
 
-  const like = $('[data-like]', root);
-  like?.addEventListener('click', async () => {
-    if (!getMe()) {
-      location.href = signInUrl();
-      return;
-    }
-    const on = !work.liked;
-    // Show the change at once; put it back if the server says no.
-    work.liked = on;
-    work.likes += on ? 1 : -1;
-    paintLike(like, on);
-    try {
-      const res = await api(on ? 'POST' : 'DELETE', `/works/${work.id}/like`);
-      work.likes = res.likes;
-      paintLike(like, res.liked);
-    } catch (err) {
-      work.liked = !on;
-      work.likes += on ? -1 : 1;
-      paintLike(like, !on);
-      toast(err.message);
-    }
-  });
+  // The panel and the phone bar each have an Appreciate button; both always show the same state.
+  document.querySelectorAll('[data-like]').forEach((like) =>
+    like.addEventListener('click', async () => {
+      if (!getMe()) {
+        location.href = signInUrl();
+        return;
+      }
+      const on = !work.liked;
+      // Show the change at once; put it back if the server says no.
+      work.liked = on;
+      work.likes += on ? 1 : -1;
+      paintLike(on);
+      try {
+        const res = await api(on ? 'POST' : 'DELETE', `/works/${work.id}/like`);
+        work.likes = res.likes;
+        work.liked = res.liked;
+        paintLike(res.liked, false);
+      } catch (err) {
+        work.liked = !on;
+        work.likes += on ? -1 : 1;
+        paintLike(!on, false);
+        toast(err.message);
+      }
+    }),
+  );
 
   bindFollow();
 
@@ -151,18 +204,66 @@ function wire() {
   void viewer;
 }
 
-function paintLike(btn, on) {
+function paintLike(on, pop = on) {
   const { work } = state;
-  btn.setAttribute('aria-pressed', String(on));
-  btn.querySelector('span').textContent = on ? 'Appreciated' : 'Appreciate';
-  $('[data-likes]', btn).textContent = formatCount(work.likes);
-  $('[data-likes-fact]', root).textContent = formatCount(work.likes);
-  if (on) {
-    btn.classList.remove('is-popping');
-    void btn.offsetWidth;
-    btn.classList.add('is-popping');
-    setTimeout(() => btn.classList.remove('is-popping'), 420);
+  document.querySelectorAll('[data-like]').forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(on));
+    btn.querySelector('span').textContent = on ? 'Appreciated' : 'Appreciate';
+    $('[data-likes]', btn).textContent = formatCount(work.likes);
+    if (pop) {
+      btn.classList.remove('is-popping');
+      void btn.offsetWidth;
+      btn.classList.add('is-popping');
+      setTimeout(() => btn.classList.remove('is-popping'), 420);
+    }
+  });
+  const fact = $('[data-likes-fact]', root);
+  if (fact) fact.textContent = formatCount(work.likes);
+}
+
+// Phones: Save hands the PNG itself to the share sheet, where "Save Image" puts it in Photos.
+// With a mouse, or where the browser cannot share files, it is an ordinary download.
+let saved = null;
+async function save(btn) {
+  const { work } = state;
+  const url = `/p/${work.id}/download`;
+  const label = $('span', btn);
+  if (!matchMedia('(pointer: coarse)').matches || !navigator.canShare) return download(url);
+  try {
+    if (!saved) {
+      busy(btn, true);
+      const res = await fetch(url, { credentials: 'same-origin' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const name = /filename="?([^";]+)"?/i.exec(res.headers.get('content-disposition') || '')?.[1] || `${work.id}.png`;
+      saved = new File([blob], name, { type: blob.type || 'image/png' });
+      busy(btn, false);
+    }
+    if (!navigator.canShare({ files: [saved] })) return download(url);
+    await navigator.share({ files: [saved] });
+    label.textContent = 'Save';
+  } catch (err) {
+    busy(btn, false);
+    if (err && err.name === 'AbortError') {
+      label.textContent = 'Save';
+      return;
+    }
+    // The PNG took longer to arrive than the browser lets a tap count: the next tap opens the sheet at once.
+    if (err && err.name === 'NotAllowedError' && saved) {
+      label.textContent = 'Tap to save';
+      return;
+    }
+    download(url);
   }
+}
+
+function download(url) {
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
 }
 
 function bindFollow() {

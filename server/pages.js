@@ -47,6 +47,12 @@ export function renderPage(req, res, file, opts = {}) {
     opts.imageWidth ? `<meta property="og:image:width" content="${opts.imageWidth}">` : '',
     opts.imageHeight ? `<meta property="og:image:height" content="${opts.imageHeight}">` : '',
     `<meta name="twitter:card" content="summary_large_image">`,
+    // Add to Home Screen: the app opens full screen, under its own name and icon.
+    `<link rel="manifest" href="/manifest.webmanifest">`,
+    `<meta name="mobile-web-app-capable" content="yes">`,
+    `<meta name="apple-mobile-web-app-capable" content="yes">`,
+    `<meta name="apple-mobile-web-app-title" content="${escapeHtml(config.siteName)}">`,
+    `<meta name="apple-mobile-web-app-status-bar-style" content="black">`,
     `<link rel="canonical" href="${escapeHtml(url)}">`,
     opts.noindex ? '<meta name="robots" content="noindex">' : '',
     `<style id="fx-brand">:root{--fa1n-name:${cssString(config.siteName)};--fa1n-sign:${cssString(config.siteSign)}}</style>`,
@@ -254,7 +260,7 @@ export function createPages({ repo }) {
 
   pages.get('/robots.txt', (req, res) => {
     res.type('text/plain').send(
-      ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /settings', 'Disallow: /admin', 'Disallow: /reset-password', 'Disallow: /confirm-email', 'Disallow: /unsubscribe', 'Disallow: /notifications', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
+      ['User-agent: *', 'Allow: /', 'Disallow: /api/', 'Disallow: /settings', 'Disallow: /admin', 'Disallow: /reset-password', 'Disallow: /confirm-email', 'Disallow: /unsubscribe', 'Disallow: /notifications', 'Disallow: /offline', `Sitemap: ${config.publicUrl}/sitemap.xml`, ''].join('\n'),
     );
   });
 
@@ -271,6 +277,42 @@ export function createPages({ repo }) {
       .type('application/xml')
       .set('Cache-Control', 'public, max-age=3600')
       .send(`<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`);
+  });
+
+  // Installing the site as an app (Add to Home Screen). The name follows SITE_NAME.
+  pages.get('/manifest.webmanifest', (req, res) => {
+    const icon = (src, size, purpose) => ({ src, sizes: `${size}x${size}`, type: 'image/png', purpose });
+    res
+      .type('application/manifest+json')
+      .set('Cache-Control', 'public, max-age=3600')
+      .send(
+        JSON.stringify({
+          id: '/',
+          name,
+          short_name: name,
+          description: config.siteTagline,
+          lang: 'en',
+          start_url: '/',
+          scope: '/',
+          display: 'standalone',
+          background_color: '#0B0B0C',
+          theme_color: '#0B0B0C',
+          categories: ['photo', 'design'],
+          icons: [icon('/icon-192.png', 192, 'any'), icon('/icon-512.png', 512, 'any'), icon('/icon-maskable-512.png', 512, 'maskable')],
+          shortcuts: [
+            { name: 'Explore', url: '/explore', icons: [icon('/icon-192.png', 192, 'any')] },
+            { name: 'Notifications', url: '/notifications', icons: [icon('/icon-192.png', 192, 'any')] },
+          ],
+        }),
+      );
+  });
+
+  // What the installed app shows when there is no connection (kept by /sw.js). It carries no account data.
+  pages.get('/offline', (req, res) => {
+    res
+      .type('html')
+      .set('Cache-Control', 'no-cache')
+      .send(template('offline.html').replaceAll('{{name}}', () => escapeHtml(name)));
   });
 
   // The editor bundle tries to load Vercel's analytics script; this server does not use it.

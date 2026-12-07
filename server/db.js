@@ -141,6 +141,11 @@ const MIGRATIONS = [
   CREATE INDEX works_profile ON works(user_id, sort_key DESC, id DESC);
   CREATE INDEX works_collection ON works(collection_id);
   `,
+  // 4: a small copy of each work (about 560 px) for grids and lists on phones. Older works have none and
+  // fall back to their thumbnail.
+  `
+  ALTER TABLE works ADD COLUMN small_key TEXT;
+  `,
 ];
 
 export function openDatabase(file = path.join(config.dataDir, 'fa1n.db')) {

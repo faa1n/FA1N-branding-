@@ -8,7 +8,7 @@
 
   <link rel="icon" type="image/png" href="./favicon-light.png" media="(prefers-color-scheme: light)" />
   <link rel="icon" type="image/png" href="./favicon-dark.png" media="(prefers-color-scheme: dark)" />
-  <link rel="apple-touch-icon" href="./favicon-light.png" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
   <!-- Default canvas images and the interface face: start downloading before the app code runs -->
   <link rel="preload" as="image" href="./image-assets-ys/image-01.webp" type="image/webp" />
@@ -173,6 +173,14 @@
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
       caret-color: var(--mat);
+    }
+
+    /* Touch: no grey flash on tap (the controls have their own pressed states), no text inflation when the
+       phone turns */
+    html {
+      -webkit-tap-highlight-color: transparent;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
     }
 
     html.fa1n-welcome-on,
@@ -1203,6 +1211,15 @@
       outline: none !important;
       border-color: var(--mat) !important;
       box-shadow: 0 0 0 3px rgba(237, 235, 230, 0.2) !important;
+    }
+
+    /* Touch screens: 16px fields, or Safari zooms the whole editor into the one being typed in */
+    @media (pointer: coarse) {
+
+      #root input[type="text"],
+      #root select {
+        font-size: 16px !important;
+      }
     }
 
     #root div[style*="display: grid"] {

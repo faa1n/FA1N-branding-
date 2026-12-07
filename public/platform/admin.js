@@ -2,7 +2,7 @@
 // newest report first.
 // Keep closes the reports and leaves the work up; Remove deletes the work and its files;
 // Suspend hides the author's profile and works and signs them out, until an admin restores them.
-import { $, api, busy, confirmSheet, formatCount, getMe, h, icon, initPage, matFit, plural, revealImages, setMe, timeAgo, toast } from './core.js';
+import { $, api, busy, confirmSheet, formatCount, getMe, h, icon, initPage, matFit, plural, revealImages, setMe, tileImage, timeAgo, toast } from './core.js';
 
 initPage();
 
@@ -38,7 +38,7 @@ function siteSection() {
           <ol class="fx-mod__top">
             ${overview.mostViewed.map(
               (w) => h`<li>
-                <a href="${w.url}"><img src="${w.images.thumb}" alt="" loading="lazy" decoding="async" width="${w.width}" height="${w.height}">
+                <a href="${w.url}"><img src="${w.images.small || w.images.thumb}" alt="" loading="lazy" decoding="async" width="${w.width}" height="${w.height}">
                   <span><b>${w.title}</b><small>@${w.author.username}</small></span></a>
                 <span class="fx-measure">${formatCount(w.views)}</span>
               </li>`,
@@ -84,7 +84,7 @@ function card(entry, i) {
   const art = h`
     <span class="fx-tile__mat">
       <span class="fx-tile__art" style="--w:${fit.w};--h:${fit.h};--tone:${work.tone || '#1c1c1e'}">
-        <img src="${work.images.thumb}" alt="" loading="lazy" decoding="async" width="${work.width}" height="${work.height}">
+        ${tileImage(work)}
       </span>
     </span>`;
   return h`

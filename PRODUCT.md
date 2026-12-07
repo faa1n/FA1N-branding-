@@ -23,10 +23,11 @@ The composition is computed from the image itself (detected points, distances an
 
 ## Operating Context
 
-- Used in a desktop browser (laptop first), with a working mobile layout where the canvas sits on top and controls scroll beneath.
+- The Studio is used in a desktop browser (laptop first), with a working mobile layout where the canvas sits on top and controls scroll beneath.
+- The platform pages are mostly opened from shared links on phones, so they are laid out for the thumb: a tab bar along the bottom, the work page's actions in a bar along the bottom, Save straight to the phone's Photos, and a compact profile whose works start on the first screen. The site installs as an app (home-screen icon, full screen, an offline page).
 - Studio flow: upload image → adjust sections (Image, Pixelate, Frame Text, Crosshair Frame, Chain, Palette, Texture, Size) → Randomize for exploration → Download PNG, or **Publish**.
 - Publish flow: Publish → sign in or create an account in the same sheet if needed → title, caption, Public or Unlisted, feature on the profile → the work page and the profile.
-- Exports are PNG files sized by the chosen canvas format. A published work keeps that PNG at full size, plus a display copy and a thumbnail made in the browser.
+- Exports are PNG files sized by the chosen canvas format. A published work keeps that PNG at full size, plus a display copy, a thumbnail and a small copy for phone grids, all made in the browser.
 
 ## Capabilities and Constraints
 
@@ -34,6 +35,7 @@ The composition is computed from the image itself (detected points, distances an
 - The platform is a small Node server (Express 5, SQLite through `node:sqlite`, no build step) that serves the editor, the pages and a JSON API. Uploads and the database live in one data folder that must be on persistent storage.
 - The platform wraps the editor from outside (`public/platform/studio.js`): an Explore link, Publish beside Download PNG, and the account. It never changes what the editor does.
 - People hear about follows and appreciations under a bell, and (with e-mail set up) in at most one short summary e-mail a week, which one click stops. Nothing else is mailed apart from account e-mails.
+- The service worker only keeps the offline page; it never caches pages or images, so what people see is always current.
 - Owners arrange their own profile: any order, and optional collections that visitors open one at a time. New works go to the top.
 - New accounts confirm their e-mail by link; until then their works stay on their own profile only (not Explore or search engines), and they cannot appreciate or follow. Sign-up can run Cloudflare Turnstile. Visitor counts come from Cloudflare Web Analytics or Plausible, cookie-free, and only when configured.
 - Interface language: English.
@@ -54,7 +56,7 @@ The composition is computed from the image itself (detected points, distances an
 1. The artwork is the hero: the canvas and the visitor's own image lead every screen, the platform pages included.
 2. Every control earns a visible change; exploration should feel immediate and playful.
 3. Respect the existing app: restyle and wrap it, never rewrite its behavior.
-4. Laptop-first, phone-capable.
+4. The Studio is laptop-first and phone-capable; the platform pages are phone-first, because that is where shared links are opened.
 5. A profile is a calm, balanced gallery: who made it, a featured work, honest counts, then every work on an equal mat, in the order its maker chose.
 6. Publishing never costs the work: signing up happens inside the Publish sheet, and the poster is never lost on the way.
 7. Only the finished poster leaves the device; the source photo stays with the maker.

@@ -4,6 +4,7 @@
 
 import {
   $,
+  SMALL_SIDE,
   accountChip,
   api,
   averageTone,
@@ -96,7 +97,7 @@ function paintWelcome() {
     nav.insertAdjacentHTML(
       'beforeend',
       String(h`<a class="fx-wnav__link" href="${signInUrl('/')}">Sign in</a>
-        ${site.signups ? h`<a class="fx-btn fx-btn--sm" href="/signup">Create account</a>` : ''}`),
+        ${site.signups ? h`<a class="fx-btn fx-btn--sm fx-btn--signup" href="/signup">Create account</a>` : ''}`),
     );
   }
 }
@@ -287,10 +288,16 @@ async function snapshot(canvas) {
   const original = canvasToBlob(canvas, 'image/png'); // the full poster, exactly what Download PNG saves
   original.catch(() => {}); // awaited at upload time; this only keeps an early failure from being reported twice
   const displayCanvas = scaled(canvas, 1600);
-  // The small copy doubles as the link-preview image, so it is a JPEG: every chat app and network reads it.
+  // The thumbnail doubles as the link-preview image, so it is a JPEG: every chat app and network reads it.
   const thumbCanvas = scaled(displayCanvas, 800);
-  const [display, thumb] = await Promise.all([encodeCompact(displayCanvas, 0.9), canvasToBlob(thumbCanvas, 'image/jpeg', 0.84)]);
-  return { width, height, original, display, thumb, tone: averageTone(thumbCanvas), preview: URL.createObjectURL(display) };
+  // The small copy is what grids show on phones: under half the thumbnail's weight.
+  const smallCanvas = scaled(thumbCanvas, SMALL_SIDE);
+  const [display, thumb, small] = await Promise.all([
+    encodeCompact(displayCanvas, 0.9),
+    canvasToBlob(thumbCanvas, 'image/jpeg', 0.84),
+    encodeCompact(smallCanvas, 0.82),
+  ]);
+  return { width, height, original, display, thumb, small, tone: averageTone(thumbCanvas), preview: URL.createObjectURL(display) };
 }
 
 async function openPublish(trigger) {
@@ -439,6 +446,7 @@ function publishForm(body, sheet, shot) {
       data.append('original', original, 'poster.png');
       data.append('display', shot.display, shot.display.type === 'image/webp' ? 'display.webp' : 'display.jpg');
       data.append('thumb', shot.thumb, shot.thumb.type === 'image/webp' ? 'thumb.webp' : 'thumb.jpg');
+      data.append('small', shot.small, shot.small.type === 'image/webp' ? 'small.webp' : 'small.jpg');
 
       bar.hidden = false;
       const { work } = await upload('/works', data, (p) => bar.style.setProperty('--p', `${Math.round(p * 100)}%`));

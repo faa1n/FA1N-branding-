@@ -56,12 +56,12 @@ export function createRepo(db) {
     workById: q('SELECT * FROM works WHERE id = ?'),
     // New works go first on the profile: their sort key is the time, larger than any arranged position.
     insertWork: q(`INSERT INTO works (id, user_id, title, caption, visibility, width, height, tone, original_key, display_key,
-                     thumb_key, original_bytes, collection_id, sort_key, created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+                     thumb_key, small_key, original_bytes, collection_id, sort_key, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
     updateWork: q('UPDATE works SET title = ?, caption = ?, visibility = ?, updated_at = ? WHERE id = ?'),
     deleteWork: q('DELETE FROM works WHERE id = ?'),
     worksToday: q('SELECT COUNT(*) AS n FROM works WHERE user_id = ? AND created_at > ?'),
-    userWorkKeys: q('SELECT original_key, display_key, thumb_key FROM works WHERE user_id = ?'),
+    userWorkKeys: q('SELECT original_key, display_key, thumb_key, small_key FROM works WHERE user_id = ?'),
     addView: q('UPDATE works SET views_count = views_count + 1 WHERE id = ?'),
     clearPinnedFor: q('UPDATE users SET pinned_work_id = NULL WHERE pinned_work_id = ?'),
 
@@ -182,6 +182,8 @@ export function createRepo(db) {
         original: mediaUrl(w.original_key),
         display: mediaUrl(w.display_key),
         thumb: mediaUrl(w.thumb_key),
+        // About 560 px on the long side; null for works published before it existed (use thumb then).
+        small: mediaUrl(w.small_key),
       },
       author: author || (w.a_username ? authorOf(w) : undefined),
     };
@@ -375,7 +377,7 @@ export function createRepo(db) {
     worksToday: (userId) => S.worksToday.get(userId, now() - 24 * 3600 * 1000).n,
     createWork(w) {
       const t = now();
-      S.insertWork.run(w.id, w.userId, w.title, w.caption, w.visibility, w.width, w.height, w.tone, w.originalKey, w.displayKey, w.thumbKey, w.originalBytes, w.collectionId || null, t, t, t);
+      S.insertWork.run(w.id, w.userId, w.title, w.caption, w.visibility, w.width, w.height, w.tone, w.originalKey, w.displayKey, w.thumbKey, w.smallKey || null, w.originalBytes, w.collectionId || null, t, t, t);
       return S.workById.get(w.id);
     },
     updateWork(id, { title, caption, visibility }) {
@@ -428,7 +430,7 @@ export function createRepo(db) {
       const rows = db
         .prepare(`SELECT n.id, n.type, n.created_at, n.read_at,
                          a.id AS a_id, a.username AS a_username, a.display_name AS a_display_name, a.avatar_key AS a_avatar_key,
-                         w.id AS w_id, w.title AS w_title, w.thumb_key AS w_thumb, w.width AS w_width, w.height AS w_height, w.tone AS w_tone
+                         w.id AS w_id, w.title AS w_title, COALESCE(w.small_key, w.thumb_key) AS w_thumb, w.width AS w_width, w.height AS w_height, w.tone AS w_tone
                   FROM notifications n
                   JOIN users a ON a.id = n.actor_id
                   LEFT JOIN works w ON w.id = n.work_id
@@ -510,7 +512,7 @@ export function createRepo(db) {
           width: w.width,
           height: w.height,
           tone: w.tone,
-          thumb: mediaUrl(w.thumb_key),
+          thumb: mediaUrl(w.small_key || w.thumb_key),
           collectionId: w.collection_id || null,
           createdAt: isoDate(w.created_at),
         }));

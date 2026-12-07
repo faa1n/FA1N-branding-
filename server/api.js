@@ -47,11 +47,12 @@ export function createApi({ repo }) {
   const memory = multer.memoryStorage();
   const workUpload = multer({
     storage: memory,
-    limits: { fileSize: config.limits.originalBytes, files: 3, fields: 12, fieldSize: 8 * 1024, parts: 20 },
+    limits: { fileSize: config.limits.originalBytes, files: 4, fields: 12, fieldSize: 8 * 1024, parts: 20 },
   }).fields([
     { name: 'original', maxCount: 1 },
     { name: 'display', maxCount: 1 },
     { name: 'thumb', maxCount: 1 },
+    { name: 'small', maxCount: 1 },
   ]);
   const avatarUpload = multer({
     storage: memory,
@@ -383,7 +384,7 @@ export function createApi({ repo }) {
       fail(401, 'bad_password', 'That password is not right.', { password: 'That password is not right.' });
     }
     const { workKeys, avatarKey } = repo.deleteUser(me.id);
-    for (const w of workKeys) [w.original_key, w.display_key, w.thumb_key].forEach(removeImage);
+    for (const w of workKeys) [w.original_key, w.display_key, w.thumb_key, w.small_key].forEach(removeImage);
     removeImage(avatarKey);
     endSession(repo, req, res);
     res.json({ ok: true });
@@ -466,18 +467,24 @@ export function createApi({ repo }) {
     const original = files.original?.[0];
     const display = files.display?.[0];
     const thumb = files.thumb?.[0];
+    // The small copy for phones is optional, so a page loaded before it existed can still publish.
+    const small = files.small?.[0];
     if (!original || !display || !thumb) fail(400, 'missing_files', 'The poster did not arrive in full. Try again.');
-    if (display.size > config.limits.displayBytes || thumb.size > config.limits.thumbBytes) {
+    if (display.size > config.limits.displayBytes || thumb.size > config.limits.thumbBytes || (small && small.size > config.limits.thumbBytes)) {
       fail(413, 'too_large', 'The preview images are too large.');
     }
 
     const oi = sniffImage(original.buffer);
     const di = sniffImage(display.buffer);
     const ti = sniffImage(thumb.buffer);
-    if (!oi || !di || !ti) fail(415, 'bad_image', 'Only PNG, JPEG and WebP images can be published.');
+    const si = small ? sniffImage(small.buffer) : null;
+    if (!oi || !di || !ti || (small && !si)) fail(415, 'bad_image', 'Only PNG, JPEG and WebP images can be published.');
     if (oi.width > config.limits.maxSide || oi.height > config.limits.maxSide) fail(413, 'too_large', 'The poster is too large.');
     if (oi.width < 64 || oi.height < 64) fail(400, 'too_small', 'The poster is too small.');
     if (di.width > oi.width || di.height > oi.height || !sameShape(oi, di) || !sameShape(oi, ti)) {
+      fail(400, 'mismatch', 'The preview does not match the poster.');
+    }
+    if (si && (si.width > ti.width || si.height > ti.height || !sameShape(oi, si))) {
       fail(400, 'mismatch', 'The preview does not match the poster.');
     }
 
@@ -498,6 +505,8 @@ export function createApi({ repo }) {
       stored.push(displayKey);
       const thumbKey = storeImage(folder, thumb.buffer, ti, 'thumb');
       stored.push(thumbKey);
+      const smallKey = si ? storeImage(folder, small.buffer, si, 'small') : null;
+      if (smallKey) stored.push(smallKey);
 
       const work = repo.createWork({
         id,
@@ -511,6 +520,7 @@ export function createApi({ repo }) {
         originalKey,
         displayKey,
         thumbKey,
+        smallKey,
         originalBytes: original.size,
         collectionId,
       });
@@ -543,7 +553,7 @@ export function createApi({ repo }) {
     if (!row) fail(404, 'not_found', 'This work is not here anymore.');
     if (row.user_id !== req.user.id && !isAdmin(req.user)) fail(403, 'forbidden', 'Only the author can delete this work.');
     repo.deleteWork(row.id);
-    [row.original_key, row.display_key, row.thumb_key].forEach(removeImage);
+    [row.original_key, row.display_key, row.thumb_key, row.small_key].forEach(removeImage);
     res.json({ ok: true });
   });
 

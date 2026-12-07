@@ -411,10 +411,19 @@ The Two Voices Rule holds, with one extension: on platform pages Telegraf also c
 - **Bot check:** Cloudflare Turnstile sits above the form error in sign-up forms, invisible unless Cloudflare needs a click (dark theme, full width).
 - **Menus (`select`):** the field well with a small drawn chevron (two gradients, no image), used for the collection menus.
 
+### On phones (max-width 640px)
+What you do sits along the bottom edge, in reach of the thumb; what you read sits above it.
+- **Tab bar, the ruler edge at the bottom:** Studio, Explore, Notifications and the profile (Sign in when signed out), 58px tall plus the home-indicator inset, in the top bar's smoked glass (black 0.62 to 0.88, blur 18px) with the same ruler along its top edge. Each tab is a 22px icon over a 10px SF Pro 600 label in text-3. The current place turns cream, its icon gets a soft cream glow, and a lit mark (24 × 2px, cream, glowing) sits on the ruler above it. New notifications put the bell's cream count on the tab's shoulder. The top bar keeps only the wordmark and the account.
+- **Work bar:** a work page has no tab bar. Appreciate, Share and Save (Share and Save for the author) sit in the same glass along the bottom, Appreciate a little wider; the panel's own action row hides. A cream back arrow (a 40px target) leads the top bar. Save hands the full-size PNG to the phone's share sheet, so it can go to Photos. Under 360px Appreciate keeps only its star and count.
+- **Compact profile:** the portrait (64px, in its orbit) sits beside the handle and the name; the bio, the meta row and the buttons run full width under them. The four figures share one line of the ruler (two by two under 350px). The featured work becomes a card: the poster at most 210px tall on the left, the title and View work on the right, the caption and facts left to the work page. The works begin on the first screen.
+- **Publish sheet:** the poster stays in view at most 170px (22svh) tall, so the form is in reach.
+- **Touch:** no tap highlight anywhere. Every hover effect lives inside `(hover: hover) and (pointer: fine)`, so nothing sticks after a tap, and every control answers on press instead: tiles sink to 0.97 and their mat edge brightens, tabs and the back arrow press in, and menu rows light with a faint cream wash. Fields are 16px on touch screens, so the page never zooms into them. Controls never select their label or open a callout on a long press. Sheets keep their scroll to themselves (`overscroll-behavior: contain`). Bars and the page gutter clear the notch and the home indicator with `env(safe-area-inset-*)`.
+- **Installed app:** the manifest takes its name from `SITE_NAME` and opens full screen on warm black. The icon is the orbit mark (a cream ring, its centre dot and a satellite) on a warm-black rounded square; the maskable icon fills the whole square with warm black and holds the mark in the safe zone. Offline, the app shows a page from the same room: the grid ground, the orbit mark, "You are offline." in Telegraf and a cream Try again.
+
 ### Studio integration
 The editor bundle is not touched by the platform. `public/platform/studio.js` adds three things around it, and `platform.css` styles only `fx-` classes:
 - **Welcome screen:** Explore and the account (or Sign in and Create account) in the top row, across from the wordmark.
-- **Editor action row:** Explore at the start of the row, **Publish** beside Download PNG with the same pill and icon treatment, and the account at the end in its own box, so the row's Download styling never reaches it.
+- **Editor action row:** Explore at the start of the row, **Publish** beside Download PNG with the same pill and icon treatment, and the account at the end in its own box, so the row's Download styling never reaches it. On phones (max-width 900px) Publish becomes the cream primary with its label, Download PNG a 36px glass circle with only its icon, and the account stays last. On the narrowest welcome screens (420px) Create account steps back and Sign in stays.
 - **Publish** reads the editor's own canvas, so what is published is exactly what Download PNG gives. Signing in or creating an account happens inside the sheet, without leaving the editor or losing the poster.
 
 Page-wide rules use the zero-specificity `:where(.fx-page)`, so `platform.css` can load in the Studio without restyling anything there.
@@ -427,6 +436,8 @@ Page-wide rules use the zero-specificity `:where(.fx-page)`, so `platform.css` c
 **The Measured Facts Rule.** Numbers are measures (Telegraf 700, tabular figures), set on ruler ticks where they form a strip. Nothing is decorated with charts, colours or icons where a figure is enough.
 
 **The Frame Travels Rule.** A finished poster always appears inside the cream frame line, held off the work: 16px on the stage, the work page and the featured work; 8px on tiles.
+
+**The Reach Rule.** On a phone the places and the actions sit on the bottom edge (the tab bar, the work bar), under the same ruler as the top bar, and every one of them answers the moment it is pressed. A hover is a bonus for a mouse, never the only feedback.
 
 ## Do's and Don'ts
 
@@ -442,6 +453,8 @@ Page-wide rules use the zero-specificity `:where(.fx-page)`, so `platform.css` c
 - **Do** restyle the existing app through overrides, and keep every control and behaviour working.
 - **Do** build platform pages from the same materials: the shared ground, the ruler-edged top bar, glass, the frame line and the 4:5 mat.
 - **Do** prefix every platform class with `fx-`, and write page-wide rules with `:where(.fx-page)`, so the Studio is never restyled by accident.
+- **Do** put every `:hover` rule inside `@media (hover: hover) and (pointer: fine)`, and give every tappable thing an `:active` state.
+- **Do** keep fields at 16px or more on touch screens, and pad anything fixed to an edge with `env(safe-area-inset-*)`.
 
 ### Don't:
 - **Don't** add any hue to the chrome: no green, gold, champagne or accent colour.
@@ -453,3 +466,5 @@ Page-wide rules use the zero-specificity `:where(.fx-page)`, so `platform.css` c
 - **Don't** set panel controls in Telegraf, or use jumps in type size for hierarchy inside the editor.
 - **Don't** give a platform page its own ground, a colour accent, or a card style the Studio does not have.
 - **Don't** crop or stretch a published poster to fill a grid cell; it keeps its own ratio inside the mat.
+- **Don't** disable zoom (`user-scalable=no`, `maximum-scale=1`); fix the field size that made the page zoom.
+- **Don't** use `100vh` for anything pinned to the bottom of a phone screen; use `svh` or `dvh`.

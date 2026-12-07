@@ -69,6 +69,8 @@ export function createApp({ db }) {
         if (rel.startsWith('fonts/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         // Platform scripts import each other, so the browser re-checks them every time (a cheap 304 when unchanged).
         else if (rel.startsWith('platform/')) res.setHeader('Cache-Control', 'no-cache');
+        // The service worker is checked on every visit, so a new version reaches installed apps at once.
+        else if (rel === 'sw.js') res.setHeader('Cache-Control', 'no-cache');
         else if (rel.startsWith('assets/') || rel.startsWith('image-assets-ys/')) res.setHeader('Cache-Control', 'public, max-age=604800');
         else res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
       },

@@ -262,6 +262,33 @@ describe('works', () => {
     assert.equal((await client(base).post('/api/works', { form: workForm() })).status, 401, 'guests cannot publish');
   });
 
+  test('a small copy for phones is kept when sent, checked, and removed with the work', async () => {
+    const c = client(base);
+    await signup(c, 'smallish');
+
+    const without = await c.post('/api/works', { form: workForm() });
+    assert.equal(without.status, 201);
+    assert.equal(without.data.work.images.small, null, 'works published without one fall back to the thumbnail');
+
+    const res = await c.post('/api/works', { form: workForm({ small: true }) });
+    assert.equal(res.status, 201, JSON.stringify(res.data));
+    const work = res.data.work;
+    assert.match(work.images.small, /^\/media\/works\/.+-small\.png$/);
+    assert.equal((await c.get(work.images.small, { raw: true })).status, 200);
+    const listed = (await client(base).get('/api/users/smallish/works')).data.works.find((w) => w.id === work.id);
+    assert.equal(listed.images.small, work.images.small);
+
+    const odd = workForm();
+    odd.append('small', new Blob([makePng(90, 30)]), 's.png');
+    assert.equal((await c.post('/api/works', { form: odd })).status, 400, 'a small copy of another shape is refused');
+    const big = workForm();
+    big.append('small', new Blob([makePng(200, 250)]), 's.png');
+    assert.equal((await c.post('/api/works', { form: big })).status, 400, 'a small copy larger than the thumbnail is refused');
+
+    assert.equal((await c.del(`/api/works/${work.id}`)).status, 200);
+    assert.equal((await c.get(work.images.small, { raw: true })).status, 404);
+  });
+
   test('appreciations, follows, explore and the following feed', async () => {
     const artist = client(base);
     const fan = client(base);
@@ -441,6 +468,35 @@ describe('pages', () => {
 
     const headers = (await client(base).get('/', { raw: true, origin: false })).headers;
     assert.match(headers.get('content-security-policy'), /frame-ancestors 'none'/);
+  });
+
+  test('the site installs as an app: manifest, icons, service worker and offline page', async () => {
+    const home = await (await client(base).get('/explore', { raw: true, origin: false })).text();
+    assert.match(home, /<link rel="manifest" href="\/manifest\.webmanifest">/);
+    assert.match(home, /apple-mobile-web-app-title" content="FA1N"/);
+
+    const manifest = await client(base).get('/manifest.webmanifest', { raw: true, origin: false });
+    assert.equal(manifest.status, 200);
+    assert.match(manifest.headers.get('content-type'), /application\/manifest\+json/);
+    const m = await manifest.json();
+    assert.equal(m.name, 'FA1N');
+    assert.equal(m.display, 'standalone');
+    assert.equal(m.start_url, '/');
+    for (const icon of m.icons) assert.equal((await client(base).get(icon.src, { raw: true, origin: false })).status, 200, icon.src);
+    assert.ok(m.icons.some((i) => i.purpose === 'maskable' && i.sizes === '512x512'));
+
+    const sw = await client(base).get('/sw.js', { raw: true, origin: false });
+    assert.equal(sw.status, 200);
+    assert.equal(sw.headers.get('cache-control'), 'no-cache', 'a new worker reaches installed apps at once');
+    assert.match(sw.headers.get('content-type'), /javascript/);
+
+    const signedIn = client(base);
+    await signup(signedIn, 'offliner');
+    const offline = await signedIn.get('/offline', { raw: true, origin: false });
+    assert.equal(offline.status, 200);
+    const offlineHtml = await offline.text();
+    assert.match(offlineHtml, /You are offline/);
+    assert.doesNotMatch(offlineHtml, /offliner|__FA1N__/, 'the kept page carries no account data');
   });
 });
 

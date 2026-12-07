@@ -55,6 +55,7 @@ const svg = (body, extra = '') =>
 export const icon = {
   star: () => svg('<path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z"/>'),
   arrow: () => svg('<path d="M4 12h15M13 6l6 6-6 6"/>'),
+  back: () => svg('<path d="M15 5l-7 7 7 7"/>'),
   arrowUpRight: () => svg('<path d="M7 17L17 7M8 7h9v9"/>'),
   download: () => svg('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
   share: () => svg('<path d="M12 3v12M7 8l5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/>'),
@@ -166,6 +167,23 @@ export async function refreshMe() {
 // Coming back to a tab after a while picks up new notifications (and anything else that changed).
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && me && Date.now() - refreshedAt > 60 * 1000) refreshMe().catch(() => {});
+});
+
+// ───────────── The installed app ─────────────
+
+// The service worker only gives the installed app a page for when there is no connection (see /sw.js).
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}), { once: true });
+}
+
+// Browsers that install a site from a button (Chrome, Edge, Android) get "Install the app" in the account
+// menu; Safari installs from Share, then Add to Home Screen.
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  installPrompt = e;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
 });
 
 export async function signOut() {
@@ -656,6 +674,26 @@ export function matFit(width, height, fill = 74) {
   return { h: `${fill}%`, w: `${((fill * r) / mat).toFixed(2)}%` };
 }
 
+// The width in pixels of a copy of this work made at `side` pixels on its long side (as scaled() makes it).
+export const copyWidth = (work, side) => Math.max(1, Math.round(work.width * Math.min(1, side / Math.max(work.width, work.height))));
+
+// The long side of the small copy the Studio makes for grids. Big enough that a tile on any phone up to
+// 440 px wide (an iPhone Pro Max) is sharp on a 3x screen, whatever the poster's shape. The tiles of works
+// published before a change here would carry a slightly wrong width in their srcset, so change it rarely.
+export const SMALL_SIDE = 560;
+
+// A tile's picture: the small copy where it exists, the 800 px thumbnail for large or very sharp screens.
+// `sizes` is the artwork's real width, so the browser can choose well: matFit gives its share of the tile,
+// and a tile is half the screen less the gutters (20 px) and gap (14 px) on phones, at most about 385 px elsewhere.
+export function tileImage(work, alt = '') {
+  const { small, thumb } = work.images;
+  if (!small) return h`<img src="${thumb}" alt="${alt}" loading="lazy" decoding="async" width="${work.width}" height="${work.height}">`;
+  const share = parseFloat(matFit(work.width, work.height).w) / 100;
+  const sizes = `(max-width: 560px) calc((50vw - 27px) * ${share.toFixed(4)}), ${Math.ceil(385 * share)}px`;
+  return h`<img src="${small}" srcset="${small} ${copyWidth(work, SMALL_SIDE)}w, ${thumb} ${copyWidth(work, 800)}w" sizes="${sizes}"
+    alt="${alt}" loading="lazy" decoding="async" width="${work.width}" height="${work.height}">`;
+}
+
 export function tile(work, index, { showAuthor = false, showBadge = false } = {}) {
   const fit = matFit(work.width, work.height);
   const n = String(index + 1).padStart(2, '0');
@@ -664,7 +702,7 @@ export function tile(work, index, { showAuthor = false, showBadge = false } = {}
       <span class="fx-tile__mat">
         ${showBadge && work.visibility === 'unlisted' ? h`<span class="fx-tile__badge">Unlisted</span>` : ''}
         <span class="fx-tile__art" style="--w:${fit.w};--h:${fit.h};--tone:${work.tone || '#1c1c1e'}">
-          <img src="${work.images.thumb}" alt="${work.title}" loading="lazy" decoding="async" width="${work.width}" height="${work.height}">
+          ${tileImage(work, work.title)}
         </span>
         <span class="fx-tile__likes${work.liked ? ' is-liked' : ''}" aria-label="${plural(work.likes, 'appreciation', 'appreciations')}">${icon.star()}${formatCount(work.likes)}</span>
       </span>
@@ -859,6 +897,7 @@ export function accountMenu(anchor, { onSignOut } = {}) {
           : ''}</a>`
       : ''}
     <a role="menuitem" href="/settings">${icon.settings()}Settings</a>
+    ${installPrompt ? h`<button role="menuitem" type="button" data-install>${icon.download()}Install the app</button>` : ''}
     <hr>
     <button role="menuitem" type="button" data-signout>${icon.logout()}Sign out</button>`);
   document.body.appendChild(menu);
@@ -868,6 +907,15 @@ export function accountMenu(anchor, { onSignOut } = {}) {
   menu.style.top = `${Math.round(r.bottom + 10)}px`;
   menu.style.left = `${Math.round(Math.min(window.innerWidth - width - 12, Math.max(12, r.right - width)))}px`;
   anchor.setAttribute('aria-expanded', 'true');
+
+  $('[data-install]', menu)?.addEventListener('click', async () => {
+    closeMenus();
+    const prompt = installPrompt;
+    installPrompt = null;
+    if (!prompt) return;
+    prompt.prompt();
+    await prompt.userChoice.catch(() => {});
+  });
 
   $('[data-signout]', menu).addEventListener('click', async () => {
     closeMenus();
@@ -977,8 +1025,39 @@ export function renderFooter() {
     </nav>`);
 }
 
-export function initPage() {
+// Phones: the main places sit in a bar along the bottom edge, in reach of the thumb. The CSS shows it
+// under 640px; account pages keep it out of the way of their form.
+function renderTabbar() {
+  const active = $('.fx-topbar')?.dataset.active || '';
+  const bar = document.createElement('nav');
+  bar.className = 'fx-tabbar';
+  bar.setAttribute('aria-label', 'Main');
+  document.body.classList.add('has-tabbar');
+  document.body.appendChild(bar);
+  const here = (on) => (on ? raw('aria-current="page"') : '');
+  const paint = () => {
+    const user = getMe();
+    const unread = user ? Number(user.unreadNotifications) || 0 : 0;
+    const mine = Boolean(user) && location.pathname.toLowerCase() === `/@${user.username}`.toLowerCase();
+    bar.innerHTML = String(h`
+      <a class="fx-tab" href="/">${icon.studio()}<span>Studio</span></a>
+      <a class="fx-tab" href="/explore" ${here(active === 'explore')}>${icon.compass()}<span>Explore</span></a>
+      ${user
+        ? h`<a class="fx-tab" href="/notifications" ${here(active === 'notifications')}
+              aria-label="${unread ? `Notifications, ${formatCount(unread)} new` : 'Notifications'}">${icon.bell()}<span>Notifications</span>${unread
+              ? h`<b class="fx-tab__count fx-measure" aria-hidden="true">${unread > 99 ? '99+' : unread}</b>`
+              : ''}</a>
+            <a class="fx-tab" href="/@${user.username}" ${here(mine)}>${avatar(user, 'xs')}<span>Profile</span></a>`
+        : h`<a class="fx-tab" href="${signInUrl()}">${icon.user()}<span>Sign in</span></a>`}`);
+  };
+  paint();
+  onMe(paint);
+}
+
+// `tabbar: false` for pages with their own bar along the bottom (a work page on a phone).
+export function initPage({ tabbar = true } = {}) {
   renderTopbar();
   renderConfirmBar();
   renderFooter();
+  if (tabbar && !AUTH_PAGES.includes(location.pathname)) renderTabbar();
 }
