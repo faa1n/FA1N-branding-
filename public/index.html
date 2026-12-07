@@ -26,8 +26,14 @@
     content="Turn your photo into a measured geometric poster: circles, coordinates, connections and frames drawn from the image itself. Tune every line and export a PNG." />
 
   <script>
-    // The intro plays once. Someone who has pressed Let's start before goes straight to the editor.
-    try { if (localStorage.getItem('fa1n-intro-seen')) document.documentElement.classList.replace('fa1n-welcome-on', 'fa1n-returning'); } catch (e) {}
+    // The intro plays once. Someone who has seen it, or who comes from another page of the site (Explore,
+    // a profile, New work), goes straight to the editor.
+    try {
+      var fromSite = false;
+      try { fromSite = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (e) {}
+      if (fromSite) localStorage.setItem('fa1n-intro-seen', '1');
+      if (fromSite || localStorage.getItem('fa1n-intro-seen')) document.documentElement.classList.replace('fa1n-welcome-on', 'fa1n-returning');
+    } catch (e) {}
   </script>
   <script type="module" crossorigin src="./assets/index-fa1n-13.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-C_kuxjCI.css">
