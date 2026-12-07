@@ -31,7 +31,7 @@ The composition is computed from the image itself (detected points, distances an
 
 ## Capabilities and Constraints
 
-- The editor is a prebuilt Vite/React bundle (`public/assets/index-fa1n-9.js`) plus `public/index.html`. There is no source project; the app's structure and logic must stay as they are. Visual changes are made through CSS overrides in `index.html` and small, targeted bundle patches only when a feature needs them.
+- The editor is a prebuilt Vite/React bundle (`public/assets/index-fa1n-10.js`) plus `public/index.html`. There is no source project; the app's structure and logic must stay as they are. Visual changes are made through CSS overrides in `index.html` and small, targeted bundle patches only when a feature needs them.
 - The platform is a small Node server (Express 5, SQLite through `node:sqlite`, no build step) that serves the editor, the pages and a JSON API. Uploads and the database live in one data folder that must be on persistent storage.
 - The platform wraps the editor from outside (`public/platform/studio.js`): an Explore link, Publish beside Download PNG, and the account. It never changes what the editor does.
 - People hear about follows and appreciations under a bell, and (with e-mail set up) in at most one short summary e-mail a week, which one click stops. Nothing else is mailed apart from account e-mails.
