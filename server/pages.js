@@ -9,7 +9,7 @@ import { mediaPath } from './images.js';
 import { findActiveUser, findVisibleWork, mePayload, profilePayload, workPayload } from './payloads.js';
 import { mediaHeaders } from './security.js';
 import { analyticsName, analyticsTag, turnstileEnabled } from './thirdparty.js';
-import { escapeHtml, scriptJson, sha256 } from './util.js';
+import { escapeHtml, safeNext, scriptJson, sha256 } from './util.js';
 
 const templates = new Map();
 
@@ -191,7 +191,7 @@ export function createPages({ repo }) {
   const authPage = (title) => (req, res) => {
     const path_ = req.path;
     if (req.user && (path_ === '/signin' || path_ === '/signup')) {
-      const next = typeof req.query.next === 'string' && /^\/(?!\/)/.test(req.query.next) ? req.query.next : `/@${req.user.username}`;
+      const next = safeNext(req.query.next) || `/@${req.user.username}`;
       return res.redirect(302, next);
     }
     renderPage(req, res, 'auth.html', {

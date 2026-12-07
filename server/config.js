@@ -94,7 +94,8 @@ export const config = {
   },
 
   limits: {
-    originalBytes: 40 * 1024 * 1024,
+    // The Studio never makes a poster above 2000 px a side, so even a noisy PNG stays well under this.
+    originalBytes: 20 * 1024 * 1024,
     displayBytes: 10 * 1024 * 1024,
     thumbBytes: 4 * 1024 * 1024,
     avatarBytes: 4 * 1024 * 1024,

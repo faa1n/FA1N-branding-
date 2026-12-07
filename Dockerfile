@@ -14,7 +14,8 @@ COPY scripts ./scripts
 RUN mkdir -p /app/data && chown -R node:node /app/data
 USER node
 
-VOLUME ["/app/data"]
+# No VOLUME line: Railway refuses to build a Dockerfile that has one. Mount the volume at /app/data
+# from the host instead (Railway: a Volume with that mount path; docker compose: see docker-compose.yml).
 EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \

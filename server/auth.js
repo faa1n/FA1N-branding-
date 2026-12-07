@@ -102,6 +102,10 @@ export function requireConfirmed(user, message = 'Confirm your e-mail first: the
   if (!isConfirmed(user)) fail(403, 'unconfirmed', message);
 }
 
+// An address in ADMIN_EMAILS counts only once its owner has confirmed it; otherwise whoever signed up first
+// with that address (without owning it) would get moderation rights.
 export function isAdmin(user) {
-  return Boolean(user && (user.role === 'admin' || config.adminEmails.includes(String(user.email).toLowerCase())));
+  if (!user) return false;
+  if (user.role === 'admin') return true;
+  return config.adminEmails.includes(String(user.email).toLowerCase()) && isConfirmed(user);
 }

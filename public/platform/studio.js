@@ -37,7 +37,7 @@ doc.classList.add('fx-studio');
 
 const ROW = '#root>div>div:last-child>div:first-child'; // the editor's top-right action row
 const editorCanvas = () => document.querySelector('#root>div>div:last-child canvas');
-const MAX_ORIGINAL = 40 * 1024 * 1024;
+const MAX_ORIGINAL = 20 * 1024 * 1024;
 
 // ───────────── What the person is working on ─────────────
 
@@ -434,7 +434,7 @@ function publishForm(body, sheet, shot) {
     try {
       const original = await shot.original;
       if (original.size > MAX_ORIGINAL) {
-        throw new Error('This poster is over 40 MB. Pick a fixed size under Export › Size, then publish again.');
+        throw new Error('This poster is over 20 MB. Pick a fixed size under Export › Size, then publish again.');
       }
       const data = new FormData();
       data.append('title', title.value);

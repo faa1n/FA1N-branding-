@@ -9,7 +9,7 @@ import { client, makePng, tempDataDir, workForm } from './helpers.js';
 const dataDir = tempDataDir();
 process.env.DATA_DIR = dataDir;
 process.env.NODE_ENV = 'test';
-process.env.ADMIN_EMAILS = 'admin@example.com, chief@example.com, boss@example.com';
+process.env.ADMIN_EMAILS = 'admin@example.com, chief@example.com, boss@example.com, warden@example.com';
 
 const { createApp } = await import('../server/app.js');
 const { openDatabase } = await import('../server/db.js');
@@ -854,5 +854,56 @@ describe('notifications, the weekly e-mail, arranging a profile and social links
     await c.patch('/api/me/profile', { json: { bio: 'Posters from Beirut.' } });
     const profile = await client(base).get('/api/users/yara');
     assert.deepEqual(profile.data.user.links.map((l) => l.network), ['instagram', 'linkedin']);
+  });
+});
+
+describe('audit fixes', () => {
+  test('an ADMIN_EMAILS address gives moderation rights only once it is confirmed', async () => {
+    const c = client(base);
+    await signup(c, 'warden', { email: 'warden@example.com', confirm: false });
+    assert.equal((await c.get('/api/admin/reports')).status, 403, 'whoever signs up first with the address is not an admin yet');
+    db.prepare('UPDATE users SET email_verified_at = ? WHERE username = ?').run(Date.now(), 'warden');
+    assert.equal((await c.get('/api/admin/reports')).status, 200);
+  });
+
+  test('a new account is never made admin by what it sends', async () => {
+    const c = client(base);
+    await signup(c, 'sneaky', { role: 'admin' });
+    assert.equal((await c.get('/api/admin/reports')).status, 403);
+  });
+
+  test('sign-in pages follow ?next= only inside the site', async () => {
+    const c = client(base);
+    await signup(c, 'traveller');
+    const where = async (next) => (await c.get(`/signin?next=${encodeURIComponent(next)}`, { raw: true })).headers.get('location');
+    assert.equal(await where('/explore'), '/explore');
+    for (const bad of ['//evil.example', '/\\evil.example', '/\t/evil.example', 'https://evil.example', '/\n/evil.example']) {
+      const loc = await where(bad);
+      assert.equal(loc, '/@traveller', `${JSON.stringify(bad)} went to ${loc}`);
+    }
+  });
+
+  test('the daily cap answers before the upload is read', async () => {
+    const c = client(base);
+    await signup(c, 'capped', { confirm: false });
+    for (let i = 0; i < config.limits.unconfirmedWorksPerDay; i += 1) {
+      assert.equal((await c.post('/api/works', { form: workForm({ w: 80, h: 100 }) })).status, 201);
+    }
+    const form = new FormData();
+    form.append('title', 'No image at all');
+    const over = await c.post('/api/works', { form });
+    assert.equal(over.status, 403, 'refused for the cap, not for the missing file');
+    assert.equal(over.data.error.code, 'unconfirmed');
+  });
+
+  test('a tampered page cursor is ignored, not a server error', async () => {
+    const c = client(base);
+    for (const value of [[{ a: 1 }, 'x'], [null, null], ['x'], 'nope', [1e400, 'x']]) {
+      const cursor = Buffer.from(JSON.stringify(value)).toString('base64url');
+      for (const url of [`/api/explore?cursor=${cursor}`, `/api/users/traveller/works?cursor=${cursor}`]) {
+        const res = await c.get(url);
+        assert.equal(res.status, 200, `${url} → ${res.status}`);
+      }
+    }
   });
 });

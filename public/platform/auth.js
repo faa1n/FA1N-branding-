@@ -6,7 +6,11 @@ const panel = $('#auth');
 const mode = location.pathname.replace(/^\//, '');
 const params = new URLSearchParams(location.search);
 const nextParam = params.get('next');
-const next = nextParam && /^\/(?!\/)/.test(nextParam) ? nextParam : null;
+// Follow ?next= only when it stays on this site ("/\host" and tabs/newlines would let it leave).
+const next =
+  nextParam && nextParam.startsWith('/') && !/[\\\u0000-\u001f\u007f]/.test(nextParam) && new URL(nextParam, location.origin).origin === location.origin && !nextParam.startsWith('//')
+    ? nextParam
+    : null;
 
 const passwordField = (name, label, autocomplete, hint = '') => h`
   <label class="fx-field"><span class="fx-label">${label}</span>

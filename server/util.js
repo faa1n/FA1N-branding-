@@ -146,11 +146,25 @@ export function encodeCursor(values) {
   return Buffer.from(JSON.stringify(values)).toString('base64url');
 }
 
+// A ?next= target is followed only when it stays on this site. Browsers read "/\host" like "//host" and drop
+// tabs and newlines, so a plain "starts with one slash" test lets an attacker send people to another site.
+export function safeNext(value) {
+  if (typeof value !== 'string' || value.length > 500 || !value.startsWith('/') || /[\\\u0000-\u001f\u007f]/.test(value)) return null;
+  try {
+    const url = new URL(value, 'http://fa1n.invalid');
+    return url.origin === 'http://fa1n.invalid' && !value.startsWith('//') ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 export function decodeCursor(value, length) {
   if (!value) return null;
   try {
     const parsed = JSON.parse(Buffer.from(String(value), 'base64url').toString('utf8'));
-    if (Array.isArray(parsed) && parsed.length === length) return parsed;
+    // Only plain strings and finite numbers: anything else would reach SQL as a bad parameter (a 500).
+    const ok = (v) => typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
+    if (Array.isArray(parsed) && parsed.length === length && parsed.every(ok)) return parsed;
   } catch {
     /* fall through */
   }

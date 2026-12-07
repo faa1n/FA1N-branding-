@@ -94,7 +94,9 @@ export function createApi({ repo }) {
     res.json({ user: req.user ? meDto(req.user) : null });
   });
 
-  api.post('/auth/signup', rateLimit('signup', 8, HOUR), async (req, res) => {
+  // Per-IP limits stay generous: on mobile data many people share one address (carrier NAT), and a launch
+  // brings them all at once. Bots are stopped by Turnstile and the per-account limits instead.
+  api.post('/auth/signup', rateLimit('signup', 30, HOUR), async (req, res) => {
     if (!config.allowSignups) fail(403, 'signups_closed', 'New accounts are closed for now.');
     const body = req.body || {};
     const email = normalizeEmail(body.email);
@@ -128,7 +130,8 @@ export function createApi({ repo }) {
         username: name.username,
         displayName,
         passwordHash,
-        role: config.adminEmails.includes(email) ? 'admin' : 'user',
+        // Admin rights from ADMIN_EMAILS start once the address is confirmed (see isAdmin), never at sign-up.
+        role: 'user',
       });
     } catch (err) {
       if (/UNIQUE/i.test(err.message)) fail(409, 'taken', 'That e-mail or username was just taken. Try another.');
@@ -139,7 +142,7 @@ export function createApi({ repo }) {
     res.status(201).json({ user: meDto(user), emailEnabled: mailEnabled() });
   });
 
-  api.post('/auth/signin', rateLimit('signin', 20, 15 * 60 * 1000), async (req, res) => {
+  api.post('/auth/signin', rateLimit('signin', 60, 15 * 60 * 1000), async (req, res) => {
     const body = req.body || {};
     const login = String(body.login ?? body.email ?? '').trim().toLowerCase().replace(/^@/, '');
     const password = String(body.password ?? '');
@@ -167,7 +170,7 @@ export function createApi({ repo }) {
     res.json({ ok: true });
   });
 
-  api.post('/auth/forgot', rateLimit('forgot', 6, HOUR), (req, res) => {
+  api.post('/auth/forgot', rateLimit('forgot', 20, HOUR), (req, res) => {
     const email = normalizeEmail(req.body?.email);
     if (!email) fail(400, 'invalid', 'Enter a valid e-mail address.', { email: 'Enter a valid e-mail address.' });
 
@@ -453,7 +456,9 @@ export function createApi({ repo }) {
     res.json(repo.listWorks({ sort, viewerId: req.user?.id, confirmedOnly: config.verifyEmail, cursor: req.query.cursor, limit: req.query.limit }));
   });
 
-  api.post('/works', signedIn, workUpload, (req, res) => {
+  // The daily caps are checked before the upload is read: the files are held in memory, so a request that
+  // will be refused anyway must not get to send them.
+  const canPublish = (req, res, next) => {
     const me = req.user;
     if (repo.worksToday(me.id) >= config.limits.worksPerDay) {
       fail(429, 'rate_limited', `You can publish ${config.limits.worksPerDay} works a day. Try again tomorrow.`);
@@ -462,6 +467,11 @@ export function createApi({ repo }) {
     if (!isConfirmed(me) && repo.worksToday(me.id) >= unconfirmedCap) {
       fail(403, 'unconfirmed', `Confirm your e-mail to publish more than ${unconfirmedCap} works a day: the link is in your inbox.`);
     }
+    next();
+  };
+
+  api.post('/works', signedIn, rateLimit('publish', 30, HOUR, (req) => req.user.id), canPublish, workUpload, (req, res) => {
+    const me = req.user;
 
     const files = req.files || {};
     const original = files.original?.[0];
