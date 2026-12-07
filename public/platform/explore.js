@@ -1,4 +1,4 @@
-import { $, $$, api, getMe, h, icon, initPage, pager, signInUrl, skeletonTiles, tile } from './core.js';
+import { $, $$, SMALL_SIDE, api, avatar, copyWidth, getMe, h, icon, initPage, pager, revealImages, signInUrl } from './core.js';
 
 initPage();
 
@@ -10,11 +10,98 @@ const SORTS = ['latest', 'top', 'following'];
 let sort = new URLSearchParams(location.search).get('sort');
 if (!SORTS.includes(sort)) sort = 'latest';
 
+// ───────────── The wall: masonry, like Pinterest ─────────────
+// Every poster keeps its own shape. Columns are filled in order, each new work going to the shortest column,
+// so the reading order stays newest-first and nothing jumps when the next page arrives at the bottom.
+
+const columnsFor = () => (innerWidth >= 1200 ? 4 : innerWidth >= 820 ? 3 : 2);
+
+function pinImage(work) {
+  const { small, thumb } = work.images;
+  const alt = work.title;
+  if (!small) return h`<img src="${thumb}" alt="${alt}" loading="lazy" decoding="async" width="${work.width}" height="${work.height}">`;
+  return h`<img src="${small}" srcset="${small} ${copyWidth(work, SMALL_SIDE)}w, ${thumb} ${copyWidth(work, 800)}w"
+    sizes="(max-width: 819px) calc(50vw - 26px), (max-width: 1199px) calc(33vw - 34px), 300px"
+    alt="${alt}" loading="lazy" decoding="async" width="${work.width}" height="${work.height}">`;
+}
+
+function pin(work, index) {
+  const a = work.author;
+  return h`
+    <a class="fx-pin" href="${work.url}" style="--ratio:${work.width / work.height};--tone:${work.tone || '#1c1c1e'};--i:${index % 12}" data-id="${work.id}">
+      <span class="fx-pin__art">${pinImage(work)}</span>
+      <span class="fx-pin__meta">
+        <span class="fx-pin__title">${work.title}</span>
+        ${a ? h`<span class="fx-pin__by">${avatar(a, 'xs')}<span>${a.displayName}</span></span>` : ''}
+      </span>
+    </a>`;
+}
+
+const skeletonPin = (ratio, i) =>
+  `<div class="fx-pin fx-pin--skeleton" style="--ratio:${ratio};--i:${i}" aria-hidden="true"><span class="fx-pin__art"></span><span class="fx-pin__meta"><span></span><span></span></span></div>`;
+
+function masonry(el) {
+  let cols = [];
+  let heights = [];
+  let placed = []; // { html, ratio } in order, to lay out again when the number of columns changes
+
+  function build() {
+    el.innerHTML = '';
+    cols = Array.from({ length: columnsFor() }, () => {
+      const col = document.createElement('div');
+      col.className = 'fx-masonry__col';
+      el.appendChild(col);
+      return col;
+    });
+    heights = cols.map(() => 0);
+  }
+  function place(item) {
+    const i = heights.indexOf(Math.min(...heights));
+    cols[i].insertAdjacentHTML('beforeend', item.html);
+    // Height in column widths: the poster itself, plus about a fifth of a width for the title and name.
+    heights[i] += 1 / item.ratio + 0.22;
+  }
+  return {
+    clear() {
+      placed = [];
+      build();
+    },
+    add(items) {
+      if (!cols.length || !el.contains(cols[0])) build();
+      items.forEach((item) => {
+        placed.push(item);
+        place(item);
+      });
+      revealImages(el);
+    },
+    relayout() {
+      if (!cols.length || !el.contains(cols[0]) || columnsFor() === cols.length) return;
+      const items = placed;
+      build();
+      placed = items;
+      items.forEach(place);
+      revealImages(el);
+    },
+    skeleton() {
+      placed = [];
+      build();
+      [0.75, 1, 0.8, 0.7, 0.9, 0.75, 1.25, 0.8].forEach((r, i) => place({ html: skeletonPin(r, i), ratio: r }));
+    },
+  };
+}
+
+const wall = masonry(grid);
+let resizeTimer = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => wall.relayout(), 150);
+});
+
 function emptyState() {
   const copy = {
     latest: h`<h3>Nothing on the wall yet.</h3><p>Be the first: make a poster from one of your photos and publish it.</p>
       <a class="fx-btn fx-btn--primary" href="/">Open the Studio</a>`,
-    top: h`<h3>No appreciations yet.</h3><p>When people appreciate a work, it rises here.</p>
+    top: h`<h3>No likes yet.</h3><p>When people like a work, it rises here.</p>
       <a class="fx-btn" href="/explore">See the latest</a>`,
     following: h`<h3>Your wall is quiet.</h3><p>Follow people from their profiles, and their new works will hang here.</p>
       <a class="fx-btn" href="/explore">Find people in Latest</a>`,
@@ -27,7 +114,9 @@ const list = pager({
   more,
   autostart: false,
   load: (cursor) => api('GET', `/explore?sort=${sort}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''}`),
-  render: (work, i) => tile(work, i, { showAuthor: true }),
+  render: pin,
+  append: (works, start) => wall.add(works.map((w, i) => ({ html: String(pin(w, start + i)), ratio: w.width / w.height }))),
+  clear: () => wall.clear(),
   empty: emptyState,
 });
 
@@ -47,7 +136,7 @@ function select(next, { push = true } = {}) {
       <a class="fx-btn fx-btn--primary" href="${signInUrl('/explore?sort=following')}">Sign in ${icon.arrow()}</a></div>`);
     return;
   }
-  grid.innerHTML = String(skeletonTiles(8));
+  wall.skeleton();
   list.reset();
 }
 

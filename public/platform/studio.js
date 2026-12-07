@@ -124,7 +124,8 @@ function mountStage() {
   const explore = document.createElement('a');
   explore.className = 'fx-stage-link';
   explore.href = '/explore';
-  explore.textContent = 'Explore';
+  explore.setAttribute('aria-label', 'Explore');
+  explore.innerHTML = String(h`${icon.compass()}<span>Explore</span>`);
 
   const publish = document.createElement('button');
   publish.type = 'button';

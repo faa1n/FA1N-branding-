@@ -738,7 +738,8 @@ export function revealImages(root = document) {
 }
 
 // Infinite list: loads the next page when the sentinel scrolls into view, with a button as fallback.
-export function pager({ grid, more, load, render, empty, autostart = true }) {
+// `append(works, start)` and `clear()` let a page lay works out itself (Explore's masonry columns).
+export function pager({ grid, more, load, render, empty, append, clear, autostart = true }) {
   let cursor = null;
   let loading = false;
   let done = !autostart;
@@ -756,9 +757,10 @@ export function pager({ grid, more, load, render, empty, autostart = true }) {
     try {
       const data = await load(cursor);
       if (mine !== generation) return; // a newer list replaced this one while it loaded
-      if (count === 0) grid.innerHTML = '';
+      if (count === 0) (clear ? clear() : (grid.innerHTML = ''));
       const works = data.works || [];
-      grid.insertAdjacentHTML('beforeend', works.map((w, i) => String(render(w, count + i))).join(''));
+      if (append) append(works, count);
+      else grid.insertAdjacentHTML('beforeend', works.map((w, i) => String(render(w, count + i))).join(''));
       revealImages(grid);
       count += works.length;
       cursor = data.nextCursor;
