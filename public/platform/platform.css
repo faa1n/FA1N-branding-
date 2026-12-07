@@ -242,6 +242,9 @@
   max-width: var(--fx-page-max);
   margin: 0 auto;
   padding: 0 var(--fx-gutter) 96px;
+  /* Decorations such as the orbit behind the sign-in card reach past the edge; without this a phone
+     can pan the whole page sideways. clip, not hidden, so sticky children keep working. */
+  overflow-x: clip;
 }
 
 /* ───────────── Top bar: the ruler edge of the room ───────────── */
