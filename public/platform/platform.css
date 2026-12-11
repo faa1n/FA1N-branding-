@@ -5596,3 +5596,171 @@ html[dir="rtl"] #root input[type="range"] {
   color: var(--fx-text-3);
   font: 400 12.5px/1.45 var(--fx-font-ui);
 }
+
+/* ───────────── Studio: three tips on the first visit ─────────────
+   A cream ring around the real control and a glass card beside it. Neither takes a click: the Studio stays
+   usable underneath. */
+.fx-coach-ring {
+  position: fixed;
+  z-index: 3500;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1.5px var(--fx-cream), 0 0 0 6px rgba(237, 235, 230, 0.16);
+  pointer-events: none;
+  transition: opacity 200ms ease, left 260ms var(--fx-spring), top 260ms var(--fx-spring), width 260ms var(--fx-spring), height 260ms var(--fx-spring);
+  animation: fxCoachPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes fxCoachPulse {
+  50% {
+    box-shadow: 0 0 0 1.5px var(--fx-cream), 0 0 0 10px rgba(237, 235, 230, 0.06);
+  }
+}
+
+.fx-coach {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 3600;
+  width: min(300px, calc(100vw - 24px));
+  padding: 16px 18px 14px;
+  border: 1px solid var(--fx-glass-edge);
+  border-radius: 18px;
+  background: var(--fx-glass), rgba(20, 20, 22, 0.9);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  backdrop-filter: blur(28px) saturate(150%);
+  box-shadow: var(--fx-shadow-glass);
+  color: var(--fx-cream);
+  font-family: var(--fx-font-ui);
+  transition: opacity 200ms ease, transform 280ms var(--fx-spring);
+  animation: fxMenuIn 260ms var(--fx-spring) both;
+}
+
+.fx-coach-ring.is-hidden,
+.fx-coach.is-hidden,
+.fx-coach-ring.is-leaving,
+.fx-coach.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.fx-coach__count {
+  margin: 0 0 6px;
+  color: var(--fx-text-3);
+  font: 500 10px/1.2 var(--fx-font-ui);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.fx-coach h3 {
+  margin: 0 0 4px;
+  font: 500 17px/1.25 var(--fx-font-brand);
+  letter-spacing: -0.01em;
+}
+
+.fx-coach > p:not(.fx-coach__count) {
+  margin: 0;
+  color: rgba(237, 235, 230, 0.72);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.fx-coach__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-coach-ring,
+  .fx-coach {
+    animation: none;
+    transition: opacity 120ms ease;
+  }
+}
+
+/* ───────────── Explore for guests: the way in ─────────────
+   A faint wall of empty frames behind a glass card, so the page still reads as a gallery. */
+.fx-masonry.fx-gate-wrap {
+  display: block;
+}
+
+.fx-gate {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 520px;
+  padding: 40px 0 24px;
+  overflow: hidden;
+}
+
+.fx-gate__wall {
+  position: absolute;
+  inset: 0;
+  columns: 4 160px;
+  column-gap: 18px;
+  opacity: 0.55;
+  -webkit-mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.15) 0%, #000 75%);
+  mask-image: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.15) 0%, #000 75%);
+}
+
+.fx-gate__wall span {
+  display: block;
+  margin-bottom: 18px;
+  aspect-ratio: var(--ratio);
+  border: 1px solid var(--fx-hair);
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(237, 235, 230, 0.05), rgba(237, 235, 230, 0.01));
+}
+
+.fx-gate__card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  width: min(460px, 100%);
+  padding: 32px 28px 26px;
+  border: 1px solid var(--fx-glass-edge);
+  border-radius: 24px;
+  background: var(--fx-glass), rgba(20, 20, 22, 0.82);
+  -webkit-backdrop-filter: blur(24px) saturate(140%);
+  backdrop-filter: blur(24px) saturate(140%);
+  box-shadow: var(--fx-shadow-glass);
+  text-align: center;
+}
+
+.fx-gate__card h2 {
+  margin: 0;
+  font: 400 30px/1.1 var(--fx-font-brand);
+  letter-spacing: -0.02em;
+}
+
+.fx-gate__card .fx-muted {
+  margin: 0 0 6px;
+  max-width: 36ch;
+}
+
+.fx-gate__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+
+@media (max-width: 640px) {
+  .fx-gate {
+    min-height: 460px;
+    padding-top: 24px;
+  }
+
+  .fx-gate__wall {
+    columns: 2;
+  }
+
+  .fx-gate__actions,
+  .fx-gate__actions .fx-btn {
+    width: 100%;
+  }
+}

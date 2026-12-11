@@ -134,6 +134,8 @@ export function createPages({ repo }) {
     renderPage(req, res, 'explore.html', {
       title: `Explore · ${name}`,
       description: `Posters made with ${name} and published by the people who made them.`,
+      // Guests see a sign-in card here, nothing for a search engine to list.
+      noindex: !req.user,
     });
   });
 
@@ -283,7 +285,6 @@ export function createPages({ repo }) {
     const day = (ms) => new Date(ms).toISOString().slice(0, 10);
     const urls = [
       `<url><loc>${config.publicUrl}/</loc></url>`,
-      `<url><loc>${config.publicUrl}/explore</loc></url>`,
       ...users.map((u) => `<url><loc>${config.publicUrl}/@${escapeHtml(u.username)}</loc><lastmod>${day(u.updated_at)}</lastmod></url>`),
       ...works.map((w) => `<url><loc>${config.publicUrl}/p/${w.id}</loc><lastmod>${day(w.updated_at)}</lastmod></url>`),
     ];

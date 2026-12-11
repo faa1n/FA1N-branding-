@@ -462,16 +462,17 @@ export function createApi({ repo }) {
 
   // ───────────── Works ─────────────
 
+  // Explore is for people with an account. A work's own page and a profile stay open to anyone with the link.
   api.get('/explore', (req, res) => {
+    const me = requireUser(req);
     const sort = ['latest', 'top', 'following'].includes(req.query.sort) ? req.query.sort : 'latest';
     if (sort === 'following') {
-      const me = requireUser(req);
       return res.json(
         repo.listWorks({ sort: 'latest', followingOf: me.id, viewerId: me.id, confirmedOnly: config.verifyEmail, cursor: req.query.cursor, limit: req.query.limit }),
       );
     }
     // Explore shows only people who confirmed their e-mail, so throwaway accounts cannot fill it.
-    res.json(repo.listWorks({ sort, viewerId: req.user?.id, confirmedOnly: config.verifyEmail, cursor: req.query.cursor, limit: req.query.limit }));
+    res.json(repo.listWorks({ sort, viewerId: me.id, confirmedOnly: config.verifyEmail, cursor: req.query.cursor, limit: req.query.limit }));
   });
 
   // The daily caps are checked before the upload is read: the files are held in memory, so a request that

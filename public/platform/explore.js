@@ -1,4 +1,4 @@
-import { $, $$, SMALL_SIDE, api, avatar, copyWidth, getMe, h, icon, initPage, pager, revealImages, signInUrl } from './core.js';
+import { $, $$, SMALL_SIDE, api, avatar, copyWidth, getMe, h, icon, initPage, pager, revealImages, signInUrl, site } from './core.js';
 
 initPage();
 
@@ -149,4 +149,24 @@ $('[role="tablist"]').addEventListener('keydown', (e) => {
   tabs.find((t) => t.dataset.sort === n).focus();
 });
 
-select(sort, { push: false });
+// Explore is for people with an account: a guest gets the reason and the way in, and the Studio, which needs none.
+if (getMe()) select(sort, { push: false });
+else {
+  $('.fx-hero')?.setAttribute('hidden', '');
+  $('.fx-toolbar')?.setAttribute('hidden', '');
+  more.hidden = true;
+  grid.classList.add('fx-gate-wrap');
+  grid.innerHTML = String(h`<div class="fx-gate">
+    <div class="fx-gate__wall" aria-hidden="true">${[0.75, 1, 0.8, 1.25, 0.7, 0.9, 1, 0.8].map((r, i) => h`<span style="--ratio:${r};--i:${i}"></span>`)}</div>
+    <div class="fx-gate__card">
+      <p class="fx-eyebrow">Members only</p>
+      <h2>Sign in to explore.</h2>
+      <p class="fx-muted">Every poster people have published is here, with likes and the people behind them. Your account is free. The Studio works without one.</p>
+      <div class="fx-gate__actions">
+        ${site.signups ? h`<a class="fx-btn fx-btn--primary fx-btn--lg" href="/signup?next=%2Fexplore">Create a free account</a>` : ''}
+        <a class="fx-btn fx-btn--lg${site.signups ? '' : ' fx-btn--primary'}" href="${signInUrl('/explore')}">Sign in</a>
+      </div>
+      <a class="fx-link" href="/">Or open the Studio ${icon.arrow()}</a>
+    </div>
+  </div>`);
+}

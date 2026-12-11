@@ -533,84 +533,204 @@ function openAuthSheet() {
   });
 }
 
-// ───────────── Invitation on entering the Studio ─────────────
+// ───────────── First visit: three tips ─────────────
 
-// Once someone presses Let's start, a signed-out visitor is asked, once, whether to sign in. Google comes first;
-// e-mail is one tap away; "Not now" (or the close button) lets them edit straight away and is remembered for a few
-// days, so returning visitors are not asked every time.
-const INVITE_KEY = 'fa1n-invite-dismissed';
-const INVITE_QUIET_DAYS = 3;
+// Nobody is asked to sign in to try the Studio. The first time someone lands in it they get three short
+// tips instead, each pointing at the real control: choose a photo, press Randomize, then keep the poster.
+// Nothing is blocked while they show; Skip (or finishing) is remembered, so they never come back.
+const TIPS_KEY = 'fa1n-tips-done';
 
-function inviteDismissedRecently() {
+const tipsDone = () => {
   try {
-    const at = Number(localStorage.getItem(INVITE_KEY) || 0);
-    return Date.now() - at < INVITE_QUIET_DAYS * 24 * 3600 * 1000;
+    return Boolean(localStorage.getItem(TIPS_KEY));
   } catch {
-    return false;
+    return true;
   }
-}
+};
 
-function openInvite() {
-  if (getMe() || inviteDismissedRecently() || document.querySelector('.fx-scrim')) return;
-  let signedIn = false;
-  const sheet = openSheet({
-    label: 'Sign in',
-    content: '<div class="fx-inline-auth fx-invite"></div>',
-    onClose: () => {
-      if (signedIn) return;
-      try {
-        localStorage.setItem(INVITE_KEY, String(Date.now()));
-      } catch {
-        /* private mode: they may be asked again next visit */
-      }
+const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+const textIs = (el, en) => textOf(el) === t(en);
+const textStarts = (el, en) => textOf(el).startsWith(t(en));
+
+const TIPS = [
+  {
+    target: () => [
+      document.querySelector('#root input[type="file"]')?.closest('label'),
+      [...document.querySelectorAll('#root button')].find((b) => textStarts(b, 'Browse sample photos')),
+    ],
+    title: 'Start with a photo',
+    body: 'Choose one of yours, or browse the sample photos.',
+    // Moves on by itself once a photo is picked.
+    listen: (next) => {
+      const onChange = (e) => {
+        if (e.target.matches?.('input[type="file"]') && e.target.files?.length) next();
+      };
+      document.addEventListener('change', onChange, true);
+      return () => document.removeEventListener('change', onChange, true);
     },
-  });
-  const slot = $('.fx-invite', sheet.body);
-  const done = (user, mode) => {
-    signedIn = true;
-    sheet.close();
-    toast(
-      mode === 'signup'
-        ? `Welcome, ${user.displayName}. Make something, then Publish puts it on your profile.${needsConfirmation(user) ? ' We also sent you a link to confirm your e-mail.' : ''}`
-        : `Signed in as @${user.username}. Make something, then Publish puts it on your profile.`,
-      { duration: 6000 },
-    );
-  };
-  const withEmail = () =>
-    mountAuth(slot, {
-      title: (m) => (m === 'signup' ? 'Make your portfolio.' : 'Welcome back.'),
-      lead: 'Your poster stays right here while you do this.',
-      onDone: done,
-    });
+  },
+  {
+    target: () => [...document.querySelectorAll('#root button')].find((b) => textIs(b, 'Randomize All')),
+    title: 'Now press Randomize',
+    body: 'Every press gives your photo a new look. Keep pressing until you like one; the sliders below fine-tune it.',
+    listen: (next, target) => {
+      const onClick = () => setTimeout(next, 900);
+      target.addEventListener('click', onClick, { once: true });
+      return () => target.removeEventListener('click', onClick);
+    },
+  },
+  {
+    target: () => {
+      const publish = document.querySelector('.fx-publish');
+      return publish ? [publish, publish.nextElementSibling].filter(Boolean) : null;
+    },
+    title: 'Keep your poster',
+    body: 'Download the PNG, or Publish it to your profile for people to see.',
+  },
+];
 
-  slot.innerHTML = String(h`
-    <div class="fx-inline-auth__head">
-      <p class="fx-eyebrow">${site.name} account</p>
-      <h2>Keep what you make.</h2>
-      <p class="fx-muted">Sign in to publish your posters on a profile of your own. Or just start: the Studio works without an account.</p>
-    </div>
-    <div class="fx-invite__actions">
-      ${site.google
-        ? h`<button class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block fx-google" type="button" data-google>${googleMark}<span>Continue with Google</span></button>
-            <button class="fx-btn fx-btn--lg fx-btn--block" type="button" data-email>Use e-mail instead</button>`
-        : h`<button class="fx-btn fx-btn--primary fx-btn--lg fx-btn--block" type="button" data-email>Sign in or create an account</button>`}
-      <button class="fx-btn fx-btn--quiet fx-btn--block" type="button" data-later>Not now, just start</button>
-    </div>`);
-  $('[data-google]', slot)?.addEventListener('click', () => googleInWindow(slot, done));
-  $('[data-email]', slot).addEventListener('click', () => {
-    withEmail();
-    $('form input', slot)?.focus();
-  });
-  $('[data-later]', slot).addEventListener('click', () => sheet.close());
+// Scrolls a control into view. On a phone the poster stays pinned over the top of the panel, so "the middle
+// of the screen" can be under it: the control goes just below whatever covers it instead.
+function reveal(el) {
+  const scroller = (() => {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (/(auto|scroll)/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight) return p;
+    }
+    return document.scrollingElement;
+  })();
+  const from = scroller.scrollTop;
+  el.scrollIntoView({ block: 'center' });
+  const r = el.getBoundingClientRect();
+  const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+  let target = scroller.scrollTop;
+  if (hit && !el.contains(hit) && !hit.contains(el)) {
+    let cover = hit;
+    while (cover.parentElement && cover.parentElement !== scroller && !/(fixed|sticky)/.test(getComputedStyle(cover).position)) {
+      cover = cover.parentElement;
+    }
+    const below = cover.getBoundingClientRect().bottom;
+    if (below < innerHeight - r.height - 40) target += r.top - (below + 28);
+  }
+  scroller.scrollTop = from;
+  scroller.scrollTo({ top: target, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
-// The intro adds .fa1n-landed to <html> when the poster has flown into the editor.
-if (doc.classList.contains('fa1n-landed')) setTimeout(openInvite, 700);
+function startTips() {
+  if (tipsDone() || document.querySelector('.fx-scrim, .fx-coach')) return;
+  const ring = document.createElement('div');
+  ring.className = 'fx-coach-ring';
+  ring.setAttribute('aria-hidden', 'true');
+  const card = document.createElement('div');
+  card.className = 'fx-coach';
+  card.setAttribute('role', 'dialog');
+  card.setAttribute('aria-live', 'polite');
+  document.body.append(ring, card);
+
+  let step = -1;
+  let els = [];
+  let stopListening = null;
+  let frame = 0;
+  let waiting = 0;
+
+  const rectOf = () => {
+    const rs = els.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
+    if (!rs.length) return null;
+    const left = Math.min(...rs.map((r) => r.left));
+    const top = Math.min(...rs.map((r) => r.top));
+    return { left, top, right: Math.max(...rs.map((r) => r.right)), bottom: Math.max(...rs.map((r) => r.bottom)) };
+  };
+
+  // Follows the control while the page or the panel scrolls.
+  const place = () => {
+    frame = requestAnimationFrame(place);
+    const r = rectOf();
+    if (!r) return;
+    const pad = 6;
+    Object.assign(ring.style, {
+      left: `${r.left - pad}px`,
+      top: `${r.top - pad}px`,
+      width: `${r.right - r.left + pad * 2}px`,
+      height: `${r.bottom - r.top + pad * 2}px`,
+    });
+    const w = card.offsetWidth;
+    const hgt = card.offsetHeight;
+    const gap = 14;
+    const below = r.bottom + pad + gap;
+    const top = below + hgt < innerHeight - 8 ? below : Math.max(8, r.top - pad - gap - hgt);
+    const left = Math.min(innerWidth - w - 12, Math.max(12, (r.left + r.right) / 2 - w / 2));
+    card.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+  };
+
+  function finish() {
+    try {
+      localStorage.setItem(TIPS_KEY, '1');
+    } catch {
+      /* private mode: they may see the tips again */
+    }
+    stopListening?.();
+    clearInterval(waiting);
+    cancelAnimationFrame(frame);
+    ring.classList.add('is-leaving');
+    card.classList.add('is-leaving');
+    setTimeout(() => {
+      ring.remove();
+      card.remove();
+    }, 220);
+  }
+
+  function show(i) {
+    stopListening?.();
+    stopListening = null;
+    clearInterval(waiting);
+    step = i;
+    if (step >= TIPS.length) return finish();
+    const tip = TIPS[step];
+    const found = tip.target();
+    els = (Array.isArray(found) ? found : [found]).filter(Boolean);
+    if (!els.length) return show(step + 1);
+
+    const last = step === TIPS.length - 1;
+    card.innerHTML = String(h`
+      <p class="fx-coach__count">${t('{n} of {total}', { n: step + 1, total: TIPS.length })}</p>
+      <h3>${tip.title}</h3>
+      <p>${tip.body}</p>
+      <div class="fx-coach__actions">
+        ${last ? '' : h`<button class="fx-link" type="button" data-skip>Skip tips</button>`}
+        <button class="fx-btn fx-btn--sm${last ? ' fx-btn--primary' : ''}" type="button" data-next>${last ? 'Got it' : 'Next'}</button>
+      </div>`);
+    card.querySelector('[data-skip]')?.addEventListener('click', finish);
+    card.querySelector('[data-next]').addEventListener('click', () => show(step + 1));
+    stopListening = tip.listen?.(() => show(step + 1), els[0]) || null;
+
+    reveal(els[0]);
+    // Something else on top (the sample photos, a sheet): wait until the control can be seen again.
+    const visible = () => {
+      const r = rectOf();
+      if (!r) return false;
+      const hit = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+      return Boolean(hit && els.some((el) => el.contains(hit) || hit.contains(el)));
+    };
+    const setShown = (on) => {
+      ring.classList.toggle('is-hidden', !on);
+      card.classList.toggle('is-hidden', !on);
+    };
+    waiting = setInterval(() => setShown(visible() && !document.querySelector('.fx-scrim')), 400);
+    setTimeout(() => setShown(true), 0);
+  }
+
+  place();
+  show(0);
+}
+
+// The intro adds .fa1n-landed to <html> when the poster has flown into the editor; a returning visitor (no
+// intro) is already there.
+const tipsAfterLanding = () => setTimeout(startTips, 900);
+if (doc.classList.contains('fa1n-landed') || doc.classList.contains('fa1n-returning')) tipsAfterLanding();
 else {
   const landing = new MutationObserver(() => {
     if (!doc.classList.contains('fa1n-landed')) return;
     landing.disconnect();
-    setTimeout(openInvite, 700);
+    tipsAfterLanding();
   });
   landing.observe(doc, { attributes: true, attributeFilter: ['class'] });
 }

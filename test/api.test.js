@@ -317,7 +317,8 @@ describe('works', () => {
     assert.equal(top.data.works[0].id, a.id);
     assert.equal(top.data.works[0].liked, true);
 
-    const latest = await client(base).get('/api/explore');
+    assert.equal((await client(base).get('/api/explore')).status, 401, 'Explore is for people with an account');
+    const latest = await fan.get('/api/explore');
     const ids = latest.data.works.map((w) => w.id);
     assert.ok(ids.includes(b.id));
     assert.ok(!ids.includes(hidden.id), 'unlisted works stay out of Explore');
@@ -515,7 +516,14 @@ describe('e-mail confirmation, the sign-up check and visitor counts', () => {
     const u = new URL(link);
     return u.pathname + u.search;
   };
-  const explore = async () => (await client(base).get('/api/explore?limit=60')).data.works.map((w) => w.id);
+  let viewer = null;
+  const explore = async () => {
+    if (!viewer) {
+      viewer = client(base);
+      await signup(viewer, 'wallwatcher');
+    }
+    return (await viewer.get('/api/explore?limit=60')).data.works.map((w) => w.id);
+  };
 
   test('a new account confirms its e-mail before it reaches Explore, appreciates or follows', async () => {
     const host = client(base);
@@ -907,6 +915,7 @@ describe('audit fixes', () => {
 
   test('a tampered page cursor is ignored, not a server error', async () => {
     const c = client(base);
+    await signup(c, 'cursorpoker');
     for (const value of [[{ a: 1 }, 'x'], [null, null], ['x'], 'nope', [1e400, 'x']]) {
       const cursor = Buffer.from(JSON.stringify(value)).toString('base64url');
       for (const url of [`/api/explore?cursor=${cursor}`, `/api/users/traveller/works?cursor=${cursor}`]) {
