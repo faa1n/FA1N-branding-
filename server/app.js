@@ -77,7 +77,11 @@ export function createApp({ db }) {
         const rel = path.relative(config.publicDir, file).split(path.sep).join('/');
         if (rel.startsWith('fonts/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         // Platform scripts import each other, so the browser re-checks them every time (a cheap 304 when unchanged).
-        else if (rel.startsWith('platform/')) res.setHeader('Cache-Control', 'no-cache');
+        // So does Calligraphy, and its design list changes whenever a design is added.
+        else if (rel.startsWith('platform/') || rel.startsWith('calligraphy/') || rel === 'presets/designs/designs.json') res.setHeader('Cache-Control', 'no-cache');
+        else if (rel.startsWith('presets/')) res.setHeader('Cache-Control', 'public, max-age=86400');
+        // The cut-out's runtime and models live in versioned folders, so they never change in place.
+        else if (rel.startsWith('vendor/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         // The service worker is checked on every visit, so a new version reaches installed apps at once.
         else if (rel === 'sw.js') res.setHeader('Cache-Control', 'no-cache');
         else if (rel.startsWith('assets/') || rel.startsWith('image-assets-ys/')) res.setHeader('Cache-Control', 'public, max-age=604800');

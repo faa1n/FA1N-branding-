@@ -71,11 +71,11 @@ export function normalizeEmail(value) {
 
 export const RESERVED_USERNAMES = new Set([
   'about', 'account', 'accounts', 'admin', 'administrator', 'api', 'app', 'assets', 'auth', 'blog', 'contact',
-  'dashboard', 'delete', 'download', 'edit', 'explore', 'fa1n', 'faq', 'feed', 'follow', 'followers', 'following',
+  'calligraphy', 'dashboard', 'delete', 'download', 'edit', 'explore', 'fa1n', 'faq', 'feed', 'follow', 'followers', 'following',
   'fonts', 'forgot', 'help', 'home', 'image-assets-ys', 'index', 'legal', 'login', 'logout', 'me', 'media', 'mod',
-  'moderator', 'new', 'news', 'nour', 'null', 'official', 'p', 'platform', 'popular', 'privacy', 'profile', 'publish',
+  'moderator', 'new', 'news', 'nour', 'null', 'official', 'p', 'platform', 'popular', 'presets', 'privacy', 'profile', 'publish',
   'register', 'reset', 'root', 'search', 'security', 'settings', 'signin', 'signout', 'signup', 'sitemap', 'staff',
-  'static', 'status', 'studio', 'support', 'system', 'team', 'terms', 'undefined', 'upload', 'user', 'users', 'work',
+  'static', 'status', 'studio', 'support', 'system', 'team', 'terms', 'undefined', 'upload', 'user', 'users', 'vendor', 'work',
   'works', 'www',
 ]);
 

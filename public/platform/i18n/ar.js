@@ -738,6 +738,49 @@ export const words = {
     'حوّل صورتك إلى ملصق هندسي مُقاس، ثم انشره في معرض أعمالك ليراه الجميع.',
   'Turn your photo into a measured geometric poster: circles, coordinates, connections and frames drawn from the image itself. Tune it, then publish it to your portfolio.':
     'حوّل صورتك إلى ملصق هندسي مُقاس: دوائر وإحداثيات وروابط وأُطر مرسومة من الصورة نفسها. اضبطه، ثم انشره في معرض أعمالك.',
+  // Calligraphy in the Studio
+  Style: 'النمط',
+  Classic: 'كلاسيكي',
+  Calligraphy: 'الخط العربي',
+  'Two ways to read the same photo. Your photo, mosaic, frame text, colours and grain carry across.':
+    'طريقتان لقراءة الصورة نفسها. صورتك والفسيفساء ونص الإطار والألوان والحبيبات تبقى كما هي.',
+  Look: 'الشكل',
+  'A finished calligraphy piece, set behind the person and centred on the head. The person is cut out and stays in front. Randomize All switches to the other design.':
+    'قطعة خط جاهزة توضع خلف الشخص وتتمركز على رأسه. يُقصّ الشخص ويبقى في المقدمة. «عشوائي بالكامل» ينتقل إلى التصميم الآخر.',
+  Design: 'التصميم',
+  Column: 'عمود',
+  Flowing: 'انسيابي',
+  Strength: 'القوة',
+  'How strongly the calligraphy shows': 'مدى وضوح الخط',
+  'Measured from the height of the poster': 'يُقاس من ارتفاع الملصق',
+  Across: 'أفقياً',
+  'Moves it left or right of where it sits': 'يحرّكه يميناً أو يساراً من مكانه',
+  'Up and down': 'عمودياً',
+  'Moves it up or down': 'يحرّكه للأعلى أو للأسفل',
+  Turn: 'الدوران',
+  'Background script': 'خط الخلفية',
+  'The faint calligraphy across the whole poster, behind the person': 'الخط الخافت على كامل الملصق، خلف الشخص',
+  Darken: 'تعتيم',
+  'Darkens the photo behind the design so it reads': 'يعتّم الصورة خلف التصميم ليظهر بوضوح',
+  Colour: 'اللون',
+  'As made': 'كما صُمّم',
+  'Cut-out': 'القص',
+  'Show the cut On': 'إظهار القص مفعّل',
+  'Show the cut Off': 'إظهار القص متوقف',
+  'Two AI models work in your own browser; the photo never leaves it. One finds the people, the other cuts them out at full detail; with no one in the photo it takes the main subject. The first time, they download once (about 110 MB). A PNG with a transparent background is used as it is.':
+    'نموذجان للذكاء الاصطناعي يعملان في متصفحك نفسه، والصورة لا تغادره. الأول يجد الأشخاص والثاني يقصّهم بكامل التفاصيل؛ وإن لم يكن في الصورة أحد يأخذ موضوعها الرئيسي. في المرة الأولى يُحمَّلان مرة واحدة (نحو 110 ميغابايت). صورة PNG بخلفية شفافة تُستخدم كما هي.',
+  Sensitivity: 'الحساسية',
+  'Raise it if parts of the subject are missing; lower it if background gets in': 'ارفعها إذا نقصت أجزاء من الموضوع؛ واخفضها إذا دخلت الخلفية',
+  Grow: 'التوسيع',
+  'Grows or trims the edge of the cut': 'يوسّع حافة القص أو يقلّصها',
+  'Soft edge': 'نعومة الحافة',
+  'Softens the outline of the cut': 'ينعّم حدود القص',
+  Lift: 'الرفع',
+  'A soft shadow that lifts the subject off what is behind it': 'ظل ناعم يرفع الموضوع عمّا خلفه',
+  'Finding the person…': 'جارٍ إيجاد الشخص…',
+  'Loading the design…': 'جارٍ تحميل التصميم…',
+  'No clear subject. Raise Sensitivity, or try another photo.': 'لا يوجد موضوع واضح. ارفع الحساسية، أو جرّب صورة أخرى.',
+  'The cut takes nearly everything. Lower Sensitivity.': 'القص يأخذ كل شيء تقريباً. اخفض الحساسية.',
 };
 
 // English with a changing part. Each entry: [pattern on the whole text, (...captures) => Arabic].
@@ -818,6 +861,13 @@ export const patterns = [
   [/^(.+) · Turn your photo into a measured poster$/, (s) => `${s} · حوّل صورتك إلى ملصق مُقاس`],
   [/^Posters made with (.+) and published by the people who made them\.$/, (s) => `ملصقات صُنعت بـ ${s} ونشرها من صنعها.`],
   [/^Hi (.+), (.+)$/, null],
+  [/^Loading the person finder · (\d+)%$/, (n) => `تحميل باحث الأشخاص · ${n}٪`],
+  [/^Loading the AI cut-out · (\d+)%$/, (n) => `تحميل القص بالذكاء الاصطناعي · ${n}٪`],
+  [/^Person found by AI · (\d+)% of the poster$/, (n) => `وُجد الشخص بالذكاء الاصطناعي · ${n}٪ من الملصق`],
+  [/^(\d+) people found by AI · (\d+)% of the poster$/, (k, n) => `وُجد ${k} أشخاص بالذكاء الاصطناعي · ${n}٪ من الملصق`],
+  [/^Subject cut out by AI · (\d+)% of the poster$/, (n) => `قصّ الذكاء الاصطناعي الموضوع · ${n}٪ من الملصق`],
+  [/^Subject found · (\d+)% of the poster$/, (n) => `وُجد الموضوع · ${n}٪ من الملصق`],
+  [/^The AI cut-out could not run here; quick cut · (\d+)% of the poster$/, (n) => `تعذّر تشغيل القص بالذكاء الاصطناعي هنا؛ قص سريع · ${n}٪ من الملصق`],
 ].filter(([, fn]) => fn);
 
 words['Not found'] = 'غير موجودة';
@@ -832,4 +882,5 @@ export const contexts = [
   ['[data-follow]', { Following: 'تتابعه', Follow: 'تابِع' }],
   ['.fx-stats', { Following: 'يتابع', Works: 'الأعمال', Followers: 'المتابعون' }],
   ['.fx-facts', { Published: 'تاريخ النشر' }],
+  ['[data-fx-call]', { Size: 'الحجم' }],
 ];
