@@ -25,13 +25,13 @@ The composition is computed from the image itself (detected points, distances an
 
 - The Studio is used in a desktop browser (laptop first), with a working mobile layout where the canvas sits on top and controls scroll beneath.
 - The platform pages are mostly opened from shared links on phones, so they are laid out for the thumb: a tab bar along the bottom, the work page's actions in a bar along the bottom, Save straight to the phone's Photos, and a compact profile whose works start on the first screen. The site installs as an app (home-screen icon, full screen, an offline page).
-- Studio flow: upload image → adjust sections (Image, Pixelate, Frame Text, Crosshair Frame, Chain, Palette, Texture, Size) → Randomize for exploration → Download PNG, or **Publish**.
+- Studio flow: choose a photo → pick a Style (Classic, FA1N or Calligraphy) → adjust sections (Photo, Mosaic, Corner Notes, then the style's own sections, Colours, Canvas, Grain) → Shuffle the look for exploration → Download PNG, or **Publish**.
 - Publish flow: Publish → sign in or create an account in the same sheet if needed → title, caption, Public or Unlisted, feature on the profile → the work page and the profile.
 - Exports are PNG files sized by the chosen canvas format. A published work keeps that PNG at full size, plus a display copy, a thumbnail and a small copy for phone grids, all made in the browser.
 
 ## Capabilities and Constraints
 
-- The editor is a prebuilt Vite/React bundle (`public/assets/index-fa1n-15.js`) plus `public/index.html`. There is no source project; the app's structure and logic must stay as they are. Visual changes are made through CSS overrides in `index.html` and small, targeted bundle patches only when a feature needs them. One such patch, `fa1nShrink` at the top of the bundle, scales an uploaded photo or texture down to 2400 px on its long side once, so phones never redraw a full 48 MP camera photo. Another, `fa1nFresh`, starts every uploaded photo from fresh settings and then rolls them like Randomize All, so a new poster never inherits the last one's edits and no two photos open alike. Randomize All also rolls the chain's angle (0–180°). The chain can be moved off center with Horizontal and Vertical Position (`chainOffsetX`/`chainOffsetY`, −50 to 50 % of the poster), like the crosshair frame.
+- The editor is FA1N's own code in `public/studio/`, plain JavaScript and Canvas 2D with no libraries: `engine.js` draws the poster in either style; `classic.js` reads the photo on a grid of cells (Classic); `fa1n.js` reads it with Sobel gradients and corner strength, spaces the marks and draws the dial, thread and tagged labels (FA1N); `cutout.js` and `cutout-worker.js` find the subject with an AI model (IS-Net, run in the browser by ONNX Runtime Web from `public/vendor/`, fetched in the background once a photo is on screen; Calligraphy shows its design only after the person is found, already in place), and `subject.js` turns its matte into the cut, or cuts by colour while the model loads or where it cannot run (a PNG's own transparency is used as it is); `calligraphy.js` sets one of two finished calligraphy pieces (Column and Flowing, transparent PNGs in `public/presets/designs/`, listed in `designs.json`) behind that subject, centred on the head, with a faint background calligraphy over the whole poster; Shuffle the look switches between the two in the same place (Calligraphy); `shared.js` holds what both use; `app.js` builds the panel and the stage and keeps the state; `studio.css` is the look. An uploaded photo or texture is scaled down to 2400 px on its long side once, so phones never redraw a full 48 MP camera photo. Every uploaded photo starts from fresh settings and then shuffles them like Shuffle the look, so a new poster never inherits the last one's edits and no two photos open alike. ⌘Z / Ctrl+Z steps back through every change. The default grain is made by the engine. Classic is temporary: once FA1N is tuned, delete `classic.js`, the sections marked CLASSIC in `app.js` and its branch in `engine.js`.
 - The platform is a small Node server (Express 5, SQLite through `node:sqlite`, no build step) that serves the editor, the pages and a JSON API. Uploads and the database live in one data folder that must be on persistent storage.
 - The platform wraps the editor from outside (`public/platform/studio.js`): an Explore link, Publish beside Download PNG, and the account. It never changes what the editor does.
 - People hear about follows and appreciations under a bell, and (with e-mail set up) in at most one short summary e-mail a week, which one click stops. Nothing else is mailed apart from account e-mails.
@@ -39,8 +39,8 @@ The composition is computed from the image itself (detected points, distances an
 - Owners arrange their own profile: any order, and optional collections that visitors open one at a time. New works go to the top.
 - New accounts confirm their e-mail by link; until then their works stay on their own profile only (not Explore or search engines), and they cannot appreciate or follow. Sign-up can run Cloudflare Turnstile. Visitor counts come from Cloudflare Web Analytics or Plausible, cookie-free, and only when configured.
 - Interface language: English.
-- Bundled typeface files: Telegraf (UltraLight, Regular, Bold).
-- Built on the open "Brand Assets Generator" by Yordan Stoyanov; the original credits and corner texts still appear as defaults inside the canvas.
+- Typefaces from Google Fonts (SIL Open Font License): Manrope for the brand and the poster's default text, JetBrains Mono for the numbers in FA1N, Cairo for Arabic; JetBrains Mono, Inter, Space Grotesk, IBM Plex Mono, Playfair Display and Instrument Serif under Corner Notes > Typeface. No typeface files are bundled.
+- IS-Net (Apache License 2.0) for the subject cut-out and ONNX Runtime Web (MIT) to run it, both in `public/vendor/` with their notices.
 
 ## Brand Commitments
 
@@ -48,7 +48,7 @@ The composition is computed from the image itself (detected points, distances an
 
 ## Evidence on Hand
 
-- Sample images in `public/image-assets-ys/` (the welcome print and the editor samples).
+- No bundled photos. Your own presets go in `public/presets/`, listed in `public/presets/presets.json`; until then the Studio starts from a placeholder field the engine draws.
 - No testimonials, user counts, or showcase works exist yet; Explore shows only what people really publish. Do not invent any.
 
 ## Product Principles

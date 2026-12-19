@@ -75,12 +75,15 @@ export function createApp({ db }) {
       redirect: false,
       setHeaders(res, file) {
         const rel = path.relative(config.publicDir, file).split(path.sep).join('/');
-        if (rel.startsWith('fonts/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-        // Platform scripts import each other, so the browser re-checks them every time (a cheap 304 when unchanged).
-        else if (rel.startsWith('platform/')) res.setHeader('Cache-Control', 'no-cache');
+        // Platform and Studio scripts import each other, so the browser re-checks them every time (a cheap 304 when unchanged).
+        if (rel.startsWith('platform/') || rel.startsWith('studio/')) res.setHeader('Cache-Control', 'no-cache');
         // The service worker is checked on every visit, so a new version reaches installed apps at once.
         else if (rel === 'sw.js') res.setHeader('Cache-Control', 'no-cache');
-        else if (rel.startsWith('assets/') || rel.startsWith('image-assets-ys/')) res.setHeader('Cache-Control', 'public, max-age=604800');
+        // The preset list changes whenever a photo is added; the photos themselves rarely do.
+        else if (rel === 'presets/presets.json') res.setHeader('Cache-Control', 'no-cache');
+        else if (rel.startsWith('presets/')) res.setHeader('Cache-Control', 'public, max-age=86400');
+        // Third-party runtime and model files live in versioned folders, so they never change in place.
+        else if (rel.startsWith('vendor/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         else res.setHeader('Cache-Control', 'public, max-age=300, must-revalidate');
       },
     }),

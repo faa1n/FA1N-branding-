@@ -27,30 +27,30 @@ colors:
   ticket: "rgba(11, 11, 12, 0.72)"
 typography:
   display:
-    fontFamily: "Telegraf, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontFamily: "Manrope, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "clamp(40px, 4.6vw, 72px)"
     fontWeight: 400
     lineHeight: 1.02
     letterSpacing: "-0.035em"
   lead:
-    fontFamily: "Telegraf, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
     fontSize: "18px"
     fontWeight: 400
     lineHeight: 1.5
   wordmark:
-    fontFamily: "Telegraf, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
     fontSize: "19px"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "0.14em"
   cta:
-    fontFamily: "Telegraf, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
     fontSize: "17px"
     fontWeight: 700
     lineHeight: 1
     letterSpacing: "0.01em"
   measure:
-    fontFamily: "Telegraf, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
     fontSize: "11px"
     fontWeight: 700
     letterSpacing: "0.04em"
@@ -194,7 +194,7 @@ The accounts, profiles and published works around the Studio hang in the same ro
 - The artwork is the only colour and the brightest object on screen.
 - A floating smoked-glass control surface: blur 28px, saturate 150%, a cream hairline edge and a 24px radius.
 - Cream is light, not paint. It appears as hairlines, detents, the "on" dot, focus rings and the primary actions.
-- SF Pro system type in the editor; Telegraf on the welcome screen and in the wordmark.
+- SF Pro system type in the editor; Manrope on the welcome screen and in the wordmark.
 - A spring settle (`cubic-bezier(0.34, 1.25, 0.64, 1)`, 360ms) on thumbs, pressed buttons and chevrons.
 
 ## Colors
@@ -237,17 +237,17 @@ Token names in the code still carry the old palette (`--gold`, `--forest`, `--em
 
 ## Typography
 
-**Display Font:** Telegraf (bundled UltraLight 200, Regular 400, Bold 700), with ui-sans-serif and system-ui as fallbacks
+**Display Font:** Manrope (Google Fonts, SIL Open Font License, weights 200–800), with ui-sans-serif and system-ui as fallbacks
 **UI Font:** SF Pro Text / SF Pro Display through the system stack, with -apple-system, BlinkMacSystemFont, Helvetica Neue and Inter as fallbacks
 
-**Character:** Telegraf carries the brand voice: the welcome headline, the measured facts and the FA1N wordmark. SF Pro carries the instrument: small, evenly tracked, Apple-native labels that stay out of the artwork's way.
+**Character:** Manrope carries the brand voice: the welcome headline, the measured facts and the FA1N wordmark. SF Pro carries the instrument: small, evenly tracked, Apple-native labels that stay out of the artwork's way.
 
 ### Hierarchy
-- **Display** (Telegraf 400 with bold emphasis words, clamp(40px, 4.6vw, 72px), line-height 1.02, -0.035em): the two-line welcome headline only, each line rising out of its own mask.
-- **Lead** (Telegraf 400, 18px, line-height 1.5, max 44ch): the one welcome sentence.
-- **Wordmark** (Telegraf 700; 19px at 0.14em in the panel, 22px at 0.06em on the welcome screen): the working name, always drawn from `--fa1n-name`.
-- **CTA** (Telegraf 700, 17px, 0.01em): Let's start.
-- **Measure** (Telegraf 700, 10–13px, tabular figures): ruler numerals, dimension lines, the tape ticket and the sizes fact.
+- **Display** (Manrope 400 with bold emphasis words, clamp(40px, 4.6vw, 72px), line-height 1.02, -0.035em): the two-line welcome headline only, each line rising out of its own mask.
+- **Lead** (Manrope 400, 18px, line-height 1.5, max 44ch): the one welcome sentence.
+- **Wordmark** (Manrope 700; 19px at 0.14em in the panel, 22px at 0.06em on the welcome screen): the working name, always drawn from `--fa1n-name`.
+- **CTA** (Manrope 700, 17px, 0.01em): Let's start.
+- **Measure** (Manrope 700, 10–13px, tabular figures): ruler numerals, dimension lines, the tape ticket and the sizes fact.
 - **Section** (SF Pro 600, 10.5px, 0.2em, uppercase): panel section rows.
 - **Label** (SF Pro 500, 10.5px, 0.14em, uppercase): control names.
 - **Readout** (SF Pro 500, 12px, cream): slider values, right-aligned beside the label.
@@ -256,7 +256,7 @@ Token names in the code still carry the old palette (`--gold`, `--forest`, `--em
 - **Caption** (SF Pro 500, 10px, 0.24em, cream): the size label under the framed artwork.
 
 ### Named Rules
-**The Two Voices Rule.** Telegraf speaks for the brand (the welcome screen and the wordmark). SF Pro operates the tool (everything inside the editor). Never set panel controls in Telegraf, or the welcome headline in SF Pro.
+**The Two Voices Rule.** Manrope speaks for the brand (the welcome screen and the wordmark). SF Pro operates the tool (everything inside the editor). Never set panel controls in Manrope, or the welcome headline in SF Pro.
 
 **The Tracked Small Rule.** Editor type stays between 10px and 12.5px. It takes its hierarchy from tracking and from the cream alphas (cream, text-2, text-3), not from jumps in size.
 
@@ -323,7 +323,7 @@ Shapes are soft on the panel and square on the work:
 Glass instruments: quiet at rest, settling on a spring when pressed.
 - **Shape:** 12px radius, at least 42px tall, uppercase SF Pro at 0.16em.
 - **Primary (Download PNG in the panel):** a cream gradient from #F4F2ED to #E0DDD6, black text, a 1px cream edge at 0.45 and the cream lift shadow. Hover brightens it from #FFFFFF to #ECE9E3.
-- **Glass (Randomize, secondary buttons and toggles that are off):**
+- **Glass (Shuffle the look, secondary buttons and toggles that are off):**
   - At rest: a cream gradient from 0.07 to 0.02 over the panel, a hair-2 border and cream text (text-2 for off toggles).
   - On hover: the fill rises to 0.12, the border goes to cream at 0.45, and the button lifts 1px.
 - **On toggle:** charcoal-lit glass with a cream edge at 0.38, and a cream dot carrying the point-of-light shadow.
@@ -353,7 +353,7 @@ Glass instruments: quiet at rest, settling on a spring when pressed.
 - **Background:** the glass sheen gradient over glass-fill, blurred 28px and saturated 150%.
 - **Border:** 1px glass-edge (cream at 0.22).
 - **Internal Padding:** 26px 22px 30px.
-- **Name row:** the wordmark from `--fa1n-name` in Telegraf and the version as a cream pill tag, above a fading cream rule.
+- **Name row:** the wordmark from `--fa1n-name` in Manrope and the version as a cream pill tag, above a fading cream rule.
 
 ### Gallery Frame (signature)
 - **Lift:** the canvas floats on the gallery lift shadow.
@@ -381,23 +381,23 @@ Accounts, profiles, works, Explore, settings and moderation hang in the same roo
 - **Footer:** the signature from `--fa1n-sign` on the left, then Studio, Explore, Terms and Privacy.
 
 ### Type on platform pages
-The Two Voices Rule holds, with one extension: on platform pages Telegraf also carries the content people made (display and page titles, names, work titles, the lead, and every figure set as a measure). SF Pro still operates everything: labels, buttons, fields, menus, hints.
+The Two Voices Rule holds, with one extension: on platform pages Manrope also carries the content people made (display and page titles, names, work titles, the lead, and every figure set as a measure). SF Pro still operates everything: labels, buttons, fields, menus, hints.
 - **Display** (clamp(40px, 4.6vw, 72px)) is for the one headline of a page (Explore).
-- **Title** (Telegraf 400, clamp(28px, 2.6vw, 38px), -0.025em) is for names, work titles and page titles.
-- **Measure** (Telegraf 700, tabular figures) sets numbers: counts, sizes, the index on a tile, the report count.
+- **Title** (Manrope 400, clamp(28px, 2.6vw, 38px), -0.025em) is for names, work titles and page titles.
+- **Measure** (Manrope 700, tabular figures) sets numbers: counts, sizes, the index on a tile, the report count.
 - **Eyebrow** (SF Pro 600, 10.5px, 0.2em, uppercase, text-2) names the page or the block above a title.
 
 ### Components
 - **Buttons** keep the editor's vocabulary: glass at rest, the cream gradient for the one primary action on a screen (Publish, Follow, Save), the 0.97 press and the spring release. Quiet buttons are text in text-2 that lights to cream.
 - **Account chip:** a glass pill with the portrait (28px) and the display name; it opens a glass menu (profile, Studio, Explore, Notifications with its count, Moderation for admins, Settings, Sign out). On phones the name hides and only the portrait shows. A cream dot on the portrait means something waits where no bell shows it (the Studio), or reports wait for an admin.
-- **Bell:** a 44px glass circle beside New work in the top bar. New notifications put a cream count on its shoulder (Telegraf 700, black figures, a black ring), springing in; the bell itself lights from text-2 to cream.
+- **Bell:** a 44px glass circle beside New work in the top bar. New notifications put a cream count on its shoulder (Manrope 700, black figures, a black ring), springing in; the bell itself lights from text-2 to cream.
 - **Notifications list:** rows on hairlines under section labels (Today, This week, Earlier), never cards. Each row: overlapping portraits (up to three), one sentence with names in cream 600 and the rest in text-2, the time in text-3, and the work's thumbnail on the right. People doing the same thing to the same work in the same period share one row ("Layla and 3 others appreciated …"). Unread rows get a cream tick on their left edge and a faint cream wash fading to the right.
 - **Social links:** small outlined pills under the profile's meta row, the network's name and a north-east arrow that nudges on hover. Only the handle is stored; the address is always rebuilt for the network, so a link can never point elsewhere.
 - **Collection chips:** a row of outlined pills above the Index grid, "All works" first, each with its count as a measure. The open one turns cream, like a primary button. They only appear once the owner makes a collection, and visitors never see an empty one.
 - **Arrange sheet:** a sheet 700px wide whose middle scrolls while the title and the Save row stay put. Collections are a short list of wells (rename in place, move, remove, with the count of works in each). Works are rows in wells: a grip, a 40px thumbnail, the title, a collection menu and small up/down circles. Dragging lifts the row (the lift shadow) and the others slide out of its way with the ease-out curve; letting go settles it with the spring. The grip also moves with the arrow keys, and every move is announced.
 - **Gallery tile:** every work hangs on an equal 4:5 mat (radius 8px, a hairline border, a charcoal falloff). The poster sits inside at its own ratio, filled with its average tone while it loads, with the gallery frame line held 8px off it. Under the mat: a two-digit index, the title, and the size in px. The appreciation count sits on the mat's corner in a small dark pill.
 - **Gallery frame (`.fx-art`):** the featured work and the work page use the Studio frame: the gallery lift shadow and a cream line at 0.3 held 16px off the work.
-- **Portrait:** a circle with a cream hairline; on the profile it sits inside the Studio's orbit ring, held still and turning slowly. Without a photo, initials in Telegraf 700.
+- **Portrait:** a circle with a cream hairline; on the profile it sits inside the Studio's orbit ring, held still and turning slowly. Without a photo, initials in Manrope 700.
 - **Stats strip:** works, appreciations, followers, following, as measures in a strip with ruler ticks every 24px along its top edge.
 - **Sheet (dialog):** the floating glass panel's material (blur 28px, saturate 150%, glass edge), 24px radius, over a black scrim. The Publish sheet is wide: the poster in its frame on the left, the label form on the right.
 - **Segmented control:** a black well with glass segments, for Latest / Most appreciated / Following and Public / Unlisted.
@@ -405,8 +405,8 @@ The Two Voices Rule holds, with one extension: on platform pages Telegraf also c
 - **Badge:** an uppercase SF Pro pill with a glass edge (Team, Unlisted, Suspended).
 - **Empty state:** a dashed hairline box with the still orbit mark, one sentence and at most one action.
 - **Toast:** a glass pill at the bottom centre.
-- **Moderation card:** a glass panel per reported work: the tile mat at 168px, the title in Telegraf, the reasons in wells under a section rule, and three glass actions.
-- **Site numbers (admins):** the stats strip again (accounts, works, work views, appreciations) with a quiet line under each measure for this week, then the five most viewed works as numbered rows (index, a 40px thumbnail, the title in Telegraf, the view count as a measure).
+- **Moderation card:** a glass panel per reported work: the tile mat at 168px, the title in Manrope, the reasons in wells under a section rule, and three glass actions.
+- **Site numbers (admins):** the stats strip again (accounts, works, work views, appreciations) with a quiet line under each measure for this week, then the five most viewed works as numbered rows (index, a 40px thumbnail, the title in Manrope, the view count as a measure).
 - **Confirm bar:** until the e-mail is confirmed, a slim glass bar sits under the top bar: a cream disc with the mail mark, one sentence that says what waits on confirmation, and a quiet "Send it again". It is the only standing notice on a page, and it leaves once the link is opened.
 - **Bot check:** Cloudflare Turnstile sits above the form error in sign-up forms, invisible unless Cloudflare needs a click (dark theme, full width).
 - **Menus (`select`):** the field well with a small drawn chevron (two gradients, no image), used for the collection menus.
@@ -418,10 +418,10 @@ What you do sits along the bottom edge, in reach of the thumb; what you read sit
 - **Compact profile:** the portrait (64px, in its orbit) sits beside the handle and the name; the bio, the meta row and the buttons run full width under them. The four figures share one line of the ruler (two by two under 350px). The featured work becomes a card: the poster at most 210px tall on the left, the title and View work on the right, the caption and facts left to the work page. The works begin on the first screen.
 - **Publish sheet:** the poster stays in view at most 170px (22svh) tall, so the form is in reach.
 - **Touch:** no tap highlight anywhere. Every hover effect lives inside `(hover: hover) and (pointer: fine)`, so nothing sticks after a tap, and every control answers on press instead: tiles sink to 0.97 and their mat edge brightens, tabs and the back arrow press in, and menu rows light with a faint cream wash. Fields are 16px on touch screens, so the page never zooms into them. Controls never select their label or open a callout on a long press. Sheets keep their scroll to themselves (`overscroll-behavior: contain`). Bars and the page gutter clear the notch and the home indicator with `env(safe-area-inset-*)`.
-- **Installed app:** the manifest takes its name from `SITE_NAME` and opens full screen on warm black. The icon is the orbit mark (a cream ring, its centre dot and a satellite) on a warm-black rounded square; the maskable icon fills the whole square with warm black and holds the mark in the safe zone. Offline, the app shows a page from the same room: the grid ground, the orbit mark, "You are offline." in Telegraf and a cream Try again.
+- **Installed app:** the manifest takes its name from `SITE_NAME` and opens full screen on warm black. The icon is the orbit mark (a cream ring, its centre dot and a satellite) on a warm-black rounded square; the maskable icon fills the whole square with warm black and holds the mark in the safe zone. Offline, the app shows a page from the same room: the grid ground, the orbit mark, "You are offline." in Manrope and a cream Try again.
 
 ### Studio integration
-The editor bundle is not touched by the platform. `public/platform/studio.js` adds three things around it, and `platform.css` styles only `fx-` classes:
+The editor (`public/studio/`) and the platform stay apart. `public/platform/studio.js` adds three things around it, and `platform.css` styles only `fx-` classes:
 - **Welcome screen:** Explore and the account (or Sign in and Create account) in the top row, across from the wordmark.
 - **Editor action row:** Explore at the start of the row, **Publish** beside Download PNG with the same pill and icon treatment, and the account at the end in its own box, so the row's Download styling never reaches it. On phones (max-width 900px) Publish becomes the cream primary with its label, Download PNG a 36px glass circle with only its icon, and the account stays last. On the narrowest welcome screens (420px) Create account steps back and Sign in stays.
 - **Publish** reads the editor's own canvas, so what is published is exactly what Download PNG gives. Signing in or creating an account happens inside the sheet, without leaving the editor or losing the poster.
@@ -433,7 +433,7 @@ Page-wide rules use the zero-specificity `:where(.fx-page)`, so `platform.css` c
 
 **The Equal Mat Rule.** In any grid, every work hangs on the same 4:5 mat, whatever its own shape, so a profile reads as an ordered, balanced wall and no work shouts over another.
 
-**The Measured Facts Rule.** Numbers are measures (Telegraf 700, tabular figures), set on ruler ticks where they form a strip. Nothing is decorated with charts, colours or icons where a figure is enough.
+**The Measured Facts Rule.** Numbers are measures (Manrope 700, tabular figures), set on ruler ticks where they form a strip. Nothing is decorated with charts, colours or icons where a figure is enough.
 
 **The Frame Travels Rule.** A finished poster always appears inside the cream frame line, held off the work: 16px on the stage, the work page and the featured work; 8px on tiles.
 
@@ -447,7 +447,7 @@ Page-wide rules use the zero-specificity `:where(.fx-page)`, so `platform.css` c
 - **Do** use cream as a line, a dot, a ring, text or a single primary action.
 - **Do** settle physical controls (thumbs, pressed buttons, chevrons) on `cubic-bezier(0.34, 1.25, 0.64, 1)` over 360ms, and crossfade instead under reduced motion.
 - **Do** keep ambient motion slow (30s or longer), faint (under 0.1 alpha), limited to transform and opacity, and off under reduced motion.
-- **Do** set editor type in the SF Pro system stack, and the welcome screen and wordmark in Telegraf.
+- **Do** set editor type in the SF Pro system stack, and the welcome screen and wordmark in Manrope.
 - **Do** read the name and signature only from `--fa1n-name` and `--fa1n-sign`; never hard-code either in markup or copy.
 - **Do** keep the artwork square-cornered, framed by a fine cream line held off the work, and brighter than everything around it.
 - **Do** restyle the existing app through overrides, and keep every control and behaviour working.
@@ -463,7 +463,7 @@ Page-wide rules use the zero-specificity `:where(.fx-page)`, so `platform.css` c
 - **Don't** use hard offset shadows; depth comes from soft black shadow, blur and light.
 - **Don't** call `.finish()` on every welcome animation; the ambient loops are infinite and it throws.
 - **Don't** bring back the paper control sheet, the #1F5A46 mat green and #F5C518 yellow of the Cutting Mat theme, or the champagne and emerald of the first glass palette.
-- **Don't** set panel controls in Telegraf, or use jumps in type size for hierarchy inside the editor.
+- **Don't** set panel controls in Manrope, or use jumps in type size for hierarchy inside the editor.
 - **Don't** give a platform page its own ground, a colour accent, or a card style the Studio does not have.
 - **Don't** crop or stretch a published poster to fill a grid cell; it keeps its own ratio inside the mat.
 - **Don't** disable zoom (`user-scalable=no`, `maximum-scale=1`); fix the field size that made the page zoom.

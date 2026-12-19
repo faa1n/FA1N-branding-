@@ -1,5 +1,5 @@
-// The Studio is the original editor, untouched. This module only adds the platform around it:
-// Explore and the account on the welcome screen, and Publish / account beside Download PNG.
+// The platform around the Studio (/studio/app.js): Explore and the account on the welcome screen,
+// and Explore, language, Publish and the account beside Download PNG.
 // Publishing sends the finished poster (the editor's own export canvas), never the photo.
 
 import {
@@ -38,8 +38,8 @@ import {
 const doc = document.documentElement;
 doc.classList.add('fx-studio');
 
-const ROW = '#root>div>div:last-child>div:first-child'; // the editor's top-right action row
-const editorCanvas = () => document.querySelector('#root>div>div:last-child canvas');
+const ROW = '#root .st-bar'; // the editor's top-right action row
+const editorCanvas = () => document.querySelector('#root .st-print canvas');
 const MAX_ORIGINAL = 20 * 1024 * 1024;
 
 // ───────────── What the person is working on ─────────────
@@ -166,7 +166,7 @@ function mountStage() {
 
 // ───────────── Full view: the poster alone on the whole screen, to look at its small marks ─────────────
 
-const CANVAS = '#root>div>div:last-child>div[style*="line-height: 0"]>canvas';
+const CANVAS = '#root .st-print > canvas';
 
 // A corner button on the poster itself. It sits beside the canvas, so pressing it never places a zone.
 function mountView() {
@@ -341,18 +341,6 @@ function openViewer(from) {
     $('.fx-viewer__close', layer).focus({ preventScroll: true });
   }, 'image/png');
 }
-
-// React replaces the static snapshot when it starts, and may redraw later: put the controls back.
-let queued = false;
-new MutationObserver(() => {
-  if (queued) return;
-  queued = true;
-  requestAnimationFrame(() => {
-    queued = false;
-    mountStage();
-    mountView();
-  });
-}).observe($('#root') || document.body, { childList: true, subtree: true });
 
 onMe(() => {
   paintWelcome();
