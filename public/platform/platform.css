@@ -2714,7 +2714,7 @@ select.fx-select option {
 
 /* Editor stage: Publish sits beside Download PNG, the account at the end of the row */
 /* Explore: the same glass as Publish, with a compass, so it reads as a real way out of the Studio */
-#root>div>div:last-child>div:first-child>a.fx-stage-link {
+#root .st-bar>a.fx-stage-link {
   display: inline-flex !important;
   align-items: center;
   align-self: stretch;
@@ -2735,30 +2735,30 @@ select.fx-select option {
   transition: background 160ms var(--fx-ease-out), border-color 160ms var(--fx-ease-out), transform 160ms var(--fx-ease-out);
 }
 
-#root>div>div:last-child>div:first-child>a.fx-stage-link svg {
+#root .st-bar>a.fx-stage-link svg {
   width: 17px;
   height: 17px;
   flex: none;
   transition: transform 420ms var(--fx-spring);
 }
 
-#root>div>div:last-child>div:first-child>a.fx-stage-link:active {
+#root .st-bar>a.fx-stage-link:active {
   transform: scale(0.97);
   transition-duration: 100ms;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  #root>div>div:last-child>div:first-child>a.fx-stage-link:hover {
+  #root .st-bar>a.fx-stage-link:hover {
     background: linear-gradient(180deg, rgba(237, 235, 230, 0.16), rgba(237, 235, 230, 0.06));
     border-color: rgba(237, 235, 230, 0.55);
   }
 
-  #root>div>div:last-child>div:first-child>a.fx-stage-link:hover svg {
+  #root .st-bar>a.fx-stage-link:hover svg {
     transform: rotate(45deg);
   }
 }
 
-#root>div>div:last-child>div:first-child>button.fx-publish {
+#root .st-bar>button.fx-publish {
   background: linear-gradient(180deg, rgba(237, 235, 230, 0.1), rgba(237, 235, 230, 0.03)) !important;
   border: 1px solid rgba(237, 235, 230, 0.3) !important;
   color: var(--fx-cream) !important;
@@ -2767,18 +2767,18 @@ select.fx-select option {
   backdrop-filter: blur(16px) saturate(140%);
 }
 
-#root>div>div:last-child>div:first-child>button.fx-publish::before {
+#root .st-bar>button.fx-publish::before {
   -webkit-mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z'/></svg>") !important;
   mask-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2z'/></svg>") !important;
 }
 
 @media (hover: hover) and (pointer: fine) {
-  #root>div>div:last-child>div:first-child>button.fx-publish:hover {
+  #root .st-bar>button.fx-publish:hover {
     background: linear-gradient(180deg, rgba(237, 235, 230, 0.16), rgba(237, 235, 230, 0.06)) !important;
     border-color: rgba(237, 235, 230, 0.55) !important;
   }
 
-  #root>div>div:last-child>div:first-child>button.fx-publish:hover::before {
+  #root .st-bar>button.fx-publish:hover::before {
     transform: rotate(45deg) !important;
   }
 }
@@ -3509,7 +3509,7 @@ p.fx-email-status::before {
   }
 
   /* Phones: Explore keeps its compass and drops the word, a round glass button at the start of the row */
-  #root>div>div:last-child>div:first-child>a.fx-stage-link {
+  #root .st-bar>a.fx-stage-link {
     order: 0;
     width: 36px;
     padding: 0;
@@ -3517,7 +3517,7 @@ p.fx-email-status::before {
     gap: 0;
   }
 
-  #root>div>div:last-child>div:first-child>a.fx-stage-link span {
+  #root .st-bar>a.fx-stage-link span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -3528,7 +3528,7 @@ p.fx-email-status::before {
 
   /* Phones: Publish is the lit, labelled action. Download PNG moves in front of it and shows only its
      arrow; its name stays for screen readers. */
-  #root>div>div:last-child>div:first-child>button.fx-publish {
+  #root .st-bar>button.fx-publish {
     order: 2;
     background: linear-gradient(180deg, #F4F2ED, #E0DDD6) !important;
     border-color: rgba(237, 235, 230, 0.45) !important;
@@ -3536,7 +3536,7 @@ p.fx-email-status::before {
     box-shadow: var(--fx-shadow-cream) !important;
   }
 
-  #root>div>div:last-child>div:first-child>button:not(.fx-publish) {
+  #root .st-bar>button:not(.fx-publish) {
     order: 1;
     width: 36px;
     padding: 0 !important;
@@ -3573,18 +3573,18 @@ p.fx-email-status::before {
 
   /* Phones: the action row now spans the top of the stage where the signature sat, so the editor
      drops it there (the welcome screen and every page footer still carry it) */
-  html.fx-studio #root>div>div:last-child::after {
+  html.fx-studio .st-stage::after {
     content: none !important;
   }
 }
 
 @media (max-width: 900px) and (hover: hover) and (pointer: fine) {
-  #root>div>div:last-child>div:first-child>button.fx-publish:hover {
+  #root .st-bar>button.fx-publish:hover {
     background: linear-gradient(180deg, #FFFFFF, #ECE9E3) !important;
     border-color: rgba(237, 235, 230, 0.45) !important;
   }
 
-  #root>div>div:last-child>div:first-child>button:not(.fx-publish):hover {
+  #root .st-bar>button:not(.fx-publish):hover {
     background: linear-gradient(180deg, rgba(237, 235, 230, 0.16), rgba(237, 235, 230, 0.06)) !important;
     border-color: rgba(237, 235, 230, 0.55) !important;
   }
@@ -5474,7 +5474,7 @@ html[dir="rtl"] .fx-viewer__close { right: auto; left: calc(10px + env(safe-area
   text-transform: none;
 }
 
-#root>div>div:last-child>div:first-child>a.fx-stage-lang {
+#root .st-bar>a.fx-stage-lang {
   display: grid !important;
   place-items: center;
   align-self: stretch;
@@ -5495,27 +5495,21 @@ html[dir="rtl"] .fx-viewer__close { right: auto; left: calc(10px + env(safe-area
   transition: background 160ms var(--fx-ease-out), transform 160ms var(--fx-ease-out);
 }
 
-#root>div>div:last-child>div:first-child>a.fx-stage-lang[lang="ar"] {
+#root .st-bar>a.fx-stage-lang[lang="ar"] {
   font: 600 16px/1 var(--fx-font-arabic, "SF Arabic", "Geeza Pro", sans-serif) !important;
 }
 
-#root>div>div:last-child>div:first-child>a.fx-stage-lang:active {
+#root .st-bar>a.fx-stage-lang:active {
   transform: scale(0.95);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  #root>div>div:last-child>div:first-child>a.fx-stage-lang:hover {
+  #root .st-bar>a.fx-stage-lang:hover {
     background: rgba(237, 235, 230, 0.14);
   }
 }
 
-/* The editor's sliders keep running left to right in Arabic too: the touch helper in index.html measures
-   from the left edge, and numbers grow to the right on every ruler in the Studio. */
-html[dir="rtl"] #root input[type="range"] {
-  direction: ltr;
-}
-
-#root>div>div:last-child>div:first-child>a.fx-stage-lang {
+#root .st-bar>a.fx-stage-lang {
   text-decoration: none;
 }
 

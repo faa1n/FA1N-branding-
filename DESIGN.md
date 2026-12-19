@@ -237,7 +237,7 @@ Token names in the code still carry the old palette (`--gold`, `--forest`, `--em
 
 ## Typography
 
-**Display Font:** Telegraf (bundled UltraLight 200, Regular 400, Bold 700), with ui-sans-serif and system-ui as fallbacks
+**Display Font:** Telegraf (self-hosted in /fonts: UltraLight 200, Regular 400, Bold 700), with ui-sans-serif and system-ui as fallbacks
 **UI Font:** SF Pro Text / SF Pro Display through the system stack, with -apple-system, BlinkMacSystemFont, Helvetica Neue and Inter as fallbacks
 
 **Character:** Telegraf carries the brand voice: the welcome headline, the measured facts and the FA1N wordmark. SF Pro carries the instrument: small, evenly tracked, Apple-native labels that stay out of the artwork's way.
@@ -323,7 +323,7 @@ Shapes are soft on the panel and square on the work:
 Glass instruments: quiet at rest, settling on a spring when pressed.
 - **Shape:** 12px radius, at least 42px tall, uppercase SF Pro at 0.16em.
 - **Primary (Download PNG in the panel):** a cream gradient from #F4F2ED to #E0DDD6, black text, a 1px cream edge at 0.45 and the cream lift shadow. Hover brightens it from #FFFFFF to #ECE9E3.
-- **Glass (Randomize, secondary buttons and toggles that are off):**
+- **Glass (Shuffle the look, secondary buttons and toggles that are off):**
   - At rest: a cream gradient from 0.07 to 0.02 over the panel, a hair-2 border and cream text (text-2 for off toggles).
   - On hover: the fill rises to 0.12, the border goes to cream at 0.45, and the button lifts 1px.
 - **On toggle:** charcoal-lit glass with a cream edge at 0.38, and a cream dot carrying the point-of-light shadow.
@@ -421,7 +421,7 @@ What you do sits along the bottom edge, in reach of the thumb; what you read sit
 - **Installed app:** the manifest takes its name from `SITE_NAME` and opens full screen on warm black. The icon is the orbit mark (a cream ring, its centre dot and a satellite) on a warm-black rounded square; the maskable icon fills the whole square with warm black and holds the mark in the safe zone. Offline, the app shows a page from the same room: the grid ground, the orbit mark, "You are offline." in Telegraf and a cream Try again.
 
 ### Studio integration
-The editor bundle is not touched by the platform. `public/platform/studio.js` adds three things around it, and `platform.css` styles only `fx-` classes:
+The editor (`public/studio/`) and the platform stay apart. `public/platform/studio.js` adds three things around it, and `platform.css` styles only `fx-` classes:
 - **Welcome screen:** Explore and the account (or Sign in and Create account) in the top row, across from the wordmark.
 - **Editor action row:** Explore at the start of the row, **Publish** beside Download PNG with the same pill and icon treatment, and the account at the end in its own box, so the row's Download styling never reaches it. On phones (max-width 900px) Publish becomes the cream primary with its label, Download PNG a 36px glass circle with only its icon, and the account stays last. On the narrowest welcome screens (420px) Create account steps back and Sign in stays.
 - **Publish** reads the editor's own canvas, so what is published is exactly what Download PNG gives. Signing in or creating an account happens inside the sheet, without leaving the editor or losing the poster.

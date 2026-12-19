@@ -330,10 +330,5 @@ export function createPages({ repo }) {
       .send(template('offline.html').replaceAll('{{name}}', () => escapeHtml(name)));
   });
 
-  // The editor bundle tries to load Vercel's analytics script; this server does not use it.
-  pages.get('/_vercel/insights/script.js', (req, res) => {
-    res.type('application/javascript').set('Cache-Control', 'public, max-age=86400').send('/* analytics disabled */\n');
-  });
-
   return pages;
 }
