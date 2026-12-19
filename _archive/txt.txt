@@ -1,0 +1,1207 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <link rel="icon" type="image/png" href="./favicon-light.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" href="./favicon-dark.png" media="(prefers-color-scheme: dark)" />
+  <link rel="apple-touch-icon" href="./favicon-light.png" />
+
+  <!-- Default canvas images: start downloading before the app code runs -->
+  <link rel="preload" as="image" href="./image-assets-ys/image-01.webp" type="image/webp" />
+  <link rel="preload" as="image" href="./image-assets-ys/image-04-noise.webp" type="image/webp" />
+
+  <title>Brand Assets Generator</title>
+  <meta name="description"
+    content="Generative geometric experiments by Yordan Stoyanov. Upload an image and turn it into circle maps, coordinate grids and brand-ready compositions. Export as PNG." />
+
+  <script type="module" crossorigin src="./assets/index-D0QtYzlK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C_kuxjCI.css">
+
+  <!--
+    LUXURY LIQUID GLASS THEME (LIGHT MODE)
+    Strictly CSS & inline-style overrides. Zero DOM mutations, zero JS changes.
+    Targets both initial inline styles and React runtime inline style updates via attribute selectors + !important.
+  -->
+  <style>
+    :root {
+      /* Replace --lg-custom-wallpaper with url('./your-background.jpg') if using a custom raster background */
+      --lg-custom-wallpaper: none;
+
+      /* Palette: Warm Pearl, Soft Ivory, Champagne Gold, Misty Silver-Blue */
+      --lg-bg-pearl: #ece7e1;
+      --lg-bg-ivory: #f6f3ef;
+      --lg-bg-mist: #dfe5ec;
+      --lg-glass-panel: linear-gradient(160deg, rgba(255, 255, 255, 0.68) 0%, rgba(249, 245, 240, 0.50) 52%, rgba(243, 237, 229, 0.60) 100%);
+      --lg-glass-card: rgba(255, 255, 255, 0.46);
+      --lg-glass-card-hover: rgba(255, 255, 255, 0.72);
+      --lg-glass-pill: linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(248, 244, 239, 0.48) 100%);
+      --lg-glass-pill-hover: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(252, 249, 245, 0.68) 100%);
+
+      /* Borders & Edge Reflections */
+      --lg-border-spec: rgba(255, 255, 255, 0.85);
+      --lg-border-soft: rgba(255, 255, 255, 0.62);
+      --lg-border-champagne: rgba(226, 204, 178, 0.55);
+
+      /* Shadows */
+      --lg-shadow-panel: 0 24px 60px rgba(42, 34, 26, 0.08), 0 4px 16px rgba(42, 34, 26, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+      --lg-shadow-card: 0 8px 24px rgba(42, 34, 26, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.88);
+      --lg-shadow-pill: 0 4px 14px rgba(42, 34, 26, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.92);
+
+      /* Typography Colors */
+      --lg-text-hi: #2b2825;
+      --lg-text-mid: #6e6860;
+      --lg-text-lo: #989188;
+
+      /* Accents: Champagne Gold, Soft Amber, Rose-Peach Gradient */
+      --lg-accent-amber: #c97f3d;
+      --lg-accent-gold: #df9a57;
+      --lg-accent-dot: #f59e56;
+      --lg-active-fill: radial-gradient(circle at 20px 50%, rgba(245, 168, 102, 0.42) 0%, rgba(245, 168, 102, 0.14) 48%, rgba(255, 255, 255, 0.58) 100%);
+      --lg-cta-gradient: linear-gradient(135deg, #d67885 0%, #e69478 52%, #f4bf82 100%);
+      --lg-cta-gradient-hover: linear-gradient(135deg, #de828f 0%, #ec9e83 52%, #f8c88f 100%);
+      --lg-track: rgba(55, 48, 42, 0.13);
+
+      /* Font Stacks */
+      --lg-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", system-ui, sans-serif;
+      --lg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+      color-scheme: light;
+    }
+
+    html,
+    body {
+      margin: 0;
+      background-color: var(--lg-bg-pearl);
+      color: var(--lg-text-hi);
+      font-family: var(--lg-sans) !important;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    ::selection {
+      background: rgba(230, 148, 120, 0.28);
+      color: var(--lg-text-hi);
+    }
+
+    @keyframes lgCanvasFloat {
+      0% {
+        opacity: 0;
+        transform: translateY(8px) scale(0.99);
+      }
+
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes lgRibbonDrift {
+
+      0%,
+      100% {
+        transform: scale(1) translate3d(0, 0, 0);
+      }
+
+      50% {
+        transform: scale(1.03) translate3d(0.8%, -0.8%, 0);
+      }
+    }
+
+    @keyframes lgPulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.55;
+      }
+    }
+
+    /* ───────────── App Shell & Luminous 3D Ribbon Background ───────────── */
+    #root>div {
+      position: relative;
+      background-color: var(--lg-bg-pearl) !important;
+      background-image:
+        var(--lg-custom-wallpaper),
+        url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'><defs><linearGradient id='r1' x1='0%' y1='0%' x2='100%' y2='100%'><stop offset='0%' stop-color='%23ffffff' stop-opacity='0.85'/><stop offset='35%' stop-color='%23f5d4b3' stop-opacity='0.65'/><stop offset='70%' stop-color='%23cfe0f0' stop-opacity='0.55'/><stop offset='100%' stop-color='%23ffffff' stop-opacity='0.1'/></linearGradient><linearGradient id='r2' x1='100%' y1='0%' x2='0%' y2='100%'><stop offset='0%' stop-color='%23f4be86' stop-opacity='0.55'/><stop offset='50%' stop-color='%23ffffff' stop-opacity='0.8'/><stop offset='100%' stop-color='%23d8e3ee' stop-opacity='0.4'/></linearGradient><radialGradient id='orb1' cx='35%' cy='30%' r='65%'><stop offset='0%' stop-color='%23ffffff' stop-opacity='0.95'/><stop offset='45%' stop-color='%23f3d5b5' stop-opacity='0.55'/><stop offset='80%' stop-color='%23c4d6e8' stop-opacity='0.45'/><stop offset='100%' stop-color='%23ffffff' stop-opacity='0'/></radialGradient><filter id='blur1'><feGaussianBlur stdDeviation='12'/></filter></defs><path d='M180,620 C360,590 480,780 680,880 C880,980 1050,960 1180,1040 L920,1060 C720,970 540,860 390,740 C260,640 200,650 180,620 Z' fill='url(%23r1)' filter='url(%23blur1)'/><path d='M190,635 C370,605 495,795 695,895 C875,985 1030,965 1140,1030' fill='none' stroke='%23ffffff' stroke-width='4' stroke-opacity='0.85'/><path d='M195,650 C375,620 500,810 700,910' fill='none' stroke='%23e89c55' stroke-width='2.5' stroke-opacity='0.55'/><path d='M1650,20 C1420,90 1320,210 1360,275 C1400,340 1540,345 1660,390 Z' fill='url(%23r2)' filter='url(%23blur1)'/><path d='M1640,35 C1430,100 1335,215 1372,272 C1408,330 1535,338 1650,382' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-opacity='0.9'/><circle cx='475' cy='180' r='22' fill='url(%23orb1)' stroke='%23ffffff' stroke-width='1.2' stroke-opacity='0.8'/><circle cx='1465' cy='715' r='34' fill='url(%23orb1)' stroke='%23ffffff' stroke-width='1.5' stroke-opacity='0.85'/></svg>"),
+        radial-gradient(65% 65% at 78% 22%, rgba(255, 224, 194, 0.52) 0%, transparent 65%),
+        radial-gradient(55% 60% at 24% 18%, rgba(255, 255, 255, 0.85) 0%, transparent 70%),
+        radial-gradient(60% 55% at 62% 82%, rgba(210, 224, 238, 0.58) 0%, transparent 68%),
+        linear-gradient(135deg, #f5f2ed 0%, #eae4dc 48%, #e5e8ec 100%) !important;
+      background-size: cover !important;
+      background-position: center !important;
+      background-attachment: fixed !important;
+      font-family: var(--lg-sans) !important;
+    }
+
+    @media (min-width: 901px) {
+      #root>div {
+        flex-direction: row !important;
+        height: 100dvh !important;
+        overflow: hidden !important;
+      }
+    }
+
+    /* ───────────── Left Floating Liquid Glass Control Panel ───────────── */
+    #root>div>div:first-child {
+      background: var(--lg-glass-panel) !important;
+      -webkit-backdrop-filter: blur(26px) saturate(180%) !important;
+      backdrop-filter: blur(26px) saturate(180%) !important;
+      border: 1px solid var(--lg-border-spec) !important;
+      box-shadow: var(--lg-shadow-panel) !important;
+      padding: 24px 18px 28px !important;
+      font-family: var(--lg-sans) !important;
+      box-sizing: border-box !important;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(120, 110, 100, 0.22) transparent;
+    }
+
+    @media (min-width: 901px) {
+
+      #root>div>div:first-child,
+      #root>div>div:first-child[style*="width: 270px"],
+      #root>div>div:first-child[style*="width: 100%"] {
+        width: 334px !important;
+        min-width: 334px !important;
+        max-width: 334px !important;
+        height: calc(100dvh - 28px) !important;
+        margin: 14px 0 14px 14px !important;
+        border-radius: 28px !important;
+        overflow-y: auto !important;
+        z-index: 5;
+      }
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar-thumb {
+      background: rgba(110, 100, 90, 0.2);
+      border-radius: 999px;
+    }
+
+    #root>div>div:first-child::-webkit-scrollbar-thumb:hover {
+      background: rgba(201, 127, 61, 0.45);
+    }
+
+    /* Sidebar Brand Title */
+    #root>div>div:first-child>div:first-child {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--lg-sans) !important;
+      font-size: 13px !important;
+      font-weight: 600 !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.16em !important;
+      color: var(--lg-text-hi) !important;
+      margin-bottom: 4px !important;
+    }
+
+    #root>div>div:first-child>div:first-child>span {
+      display: inline-block;
+      margin-left: 8px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-family: var(--lg-sans) !important;
+      font-size: 9.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.06em !important;
+      color: var(--lg-accent-amber) !important;
+      border: 1px solid rgba(255, 255, 255, 0.85);
+      background: rgba(255, 255, 255, 0.65);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+    }
+
+    /* Sidebar Subtitle / Byline */
+    #root>div>div:first-child>div:nth-child(2) {
+      font-family: var(--lg-sans) !important;
+      font-size: 10.5px !important;
+      font-weight: 500;
+      letter-spacing: 0.02em !important;
+      color: var(--lg-text-mid) !important;
+      margin-bottom: 18px !important;
+    }
+
+    #root>div>div:first-child>div:nth-child(2)>a {
+      color: var(--lg-text-hi) !important;
+      border-bottom: 1px solid rgba(43, 40, 37, 0.25) !important;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    #root>div>div:first-child>div:nth-child(2)>a:hover {
+      color: var(--lg-accent-amber) !important;
+      border-bottom-color: var(--lg-accent-amber) !important;
+    }
+
+    /* ───────────── Glass Pill Accordion Headers (IMAGE, PIXELATE, FRAME TEXT, CHAIN, etc.) ───────────── */
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"] {
+      font-family: var(--lg-sans) !important;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.08em !important;
+      color: var(--lg-text-hi) !important;
+      background: var(--lg-glass-pill) !important;
+      border: 1px solid var(--lg-border-spec) !important;
+      border-radius: 14px !important;
+      box-shadow: var(--lg-shadow-pill) !important;
+      padding: 11px 14px !important;
+      margin-top: 16px !important;
+      margin-bottom: 12px !important;
+      transition: background 0.2s var(--lg-ease), transform 0.15s var(--lg-ease), box-shadow 0.2s !important;
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"][style*="margin-top: 0px"] {
+      margin-top: 14px !important;
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]>span:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]>span:first-child::before {
+      content: "❖";
+      font-size: 10px;
+      color: var(--lg-accent-amber);
+      opacity: 0.85;
+    }
+
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]:hover {
+      background: var(--lg-glass-pill-hover) !important;
+      box-shadow: 0 6px 18px rgba(42, 34, 26, 0.07), inset 0 1px 1px rgba(255, 255, 255, 0.98) !important;
+    }
+
+    /* Accordion + / − Icons */
+    #root>div>div:first-child span[style*="width: 14px"] {
+      font-family: var(--lg-sans) !important;
+      font-size: 14px !important;
+      font-weight: 400 !important;
+      color: var(--lg-text-mid) !important;
+    }
+
+    /* ───────────── Field Labels, Numeric Readouts & Hints ───────────── */
+    #root>div>div:first-child [style*="text-transform: uppercase"][style*="letter-spacing: 0.08em"] {
+      font-family: var(--lg-sans) !important;
+      font-size: 10.5px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.06em !important;
+      color: var(--lg-text-hi) !important;
+    }
+
+    /* Numeric Readouts (Warm Amber-Gold / Dark Graphite) */
+    #root>div>div:first-child span[style*="color: rgb(85, 85, 85)"],
+    #root>div>div:first-child span[style*="color: rgb(201, 127, 61)"] {
+      font-family: var(--lg-sans) !important;
+      font-variant-numeric: tabular-nums;
+      font-size: 11px !important;
+      font-weight: 600 !important;
+      color: var(--lg-accent-amber) !important;
+    }
+
+    /* Subtitle descriptions / Hints */
+    #root>div>div:first-child [style*="font-size: 8px"] {
+      font-family: var(--lg-sans) !important;
+      font-size: 10px !important;
+      line-height: 1.45 !important;
+      color: var(--lg-text-lo) !important;
+      margin-bottom: 6px !important;
+    }
+
+    /* "or" divider */
+    #root>div>div:first-child div[style*="text-align: center"][style*="letter-spacing: 0.08em"] {
+      display: flex !important;
+      align-items: center;
+      gap: 10px;
+      color: var(--lg-text-lo) !important;
+      font-size: 9.5px !important;
+    }
+
+    #root>div>div:first-child div[style*="text-align: center"][style*="letter-spacing: 0.08em"]::before,
+    #root>div>div:first-child div[style*="text-align: center"][style*="letter-spacing: 0.08em"]::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: rgba(60, 52, 44, 0.1);
+    }
+
+    /* Live Zone Counter ("0 zones placed") */
+    #root>div>div:first-child>div[style*="rgb(153, 153, 153)"],
+    #root>div>div:first-child>div[style*="rgb(201, 127, 61)"] {
+      font-family: var(--lg-sans) !important;
+      font-size: 10px !important;
+      font-weight: 600 !important;
+      letter-spacing: 0.04em !important;
+      color: var(--lg-accent-amber) !important;
+      margin-top: 8px !important;
+      margin-bottom: 4px !important;
+      text-align: center;
+    }
+
+    /* ───────────── Buttons & Liquid Glass Pills (Sidebar Controls) ───────────── */
+    #root>div>div:first-child [style*="padding: 7px 12px"] {
+      position: relative;
+      padding: 10px 16px !important;
+      font-family: var(--lg-sans) !important;
+      font-size: 10.5px !important;
+      font-weight: 600 !important;
+      text-transform: uppercase !important;
+      letter-spacing: 0.1em !important;
+      border-radius: 999px !important;
+      transition: all 0.2s var(--lg-ease) !important;
+    }
+
+    /* Primary Actions (Randomize All, Randomize All + Image) */
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"],
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgba(255, 255, 255, 0.85)"] {
+      background: var(--lg-glass-pill) !important;
+      color: var(--lg-text-hi) !important;
+      border: 1px solid var(--lg-border-spec) !important;
+      box-shadow: var(--lg-shadow-pill) !important;
+      margin-bottom: 6px !important;
+    }
+
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:hover,
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgba(255, 255, 255, 0.85)"]:hover {
+      background: var(--lg-glass-pill-hover) !important;
+      box-shadow: 0 8px 20px rgba(42, 34, 26, 0.08), inset 0 1px 1px #ffffff !important;
+      transform: translateY(-1px);
+    }
+
+    /* Sidebar Export Button ("Download PNG" with Rose-Peach-Amber Gradient) */
+    #root>div>div:first-child button[style*="rgb(245, 166, 35)"],
+    #root>div>div:first-child button[style*="rgb(214, 120, 133)"] {
+      background: var(--lg-cta-gradient) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.65) !important;
+      box-shadow: 0 10px 24px rgba(214, 120, 133, 0.28), inset 0 1px 1px rgba(255, 255, 255, 0.75) !important;
+      text-shadow: 0 1px 2px rgba(120, 50, 60, 0.2);
+    }
+
+    #root>div>div:first-child button[style*="rgb(245, 166, 35)"]:hover,
+    #root>div>div:first-child button[style*="rgb(214, 120, 133)"]:hover {
+      background: var(--lg-cta-gradient-hover) !important;
+      box-shadow: 0 12px 28px rgba(214, 120, 133, 0.38), inset 0 1px 1px rgba(255, 255, 255, 0.9) !important;
+      transform: translateY(-1px);
+    }
+
+    /* Active Toggle Buttons (STROKE ON, CHAIN ON, INTERSECTIONS ON, COMBINED, CIRCLE) */
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"],
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgba(245, 158, 86, 0.65)"] {
+      background: var(--lg-active-fill) !important;
+      color: var(--lg-text-hi) !important;
+      border: 1px solid var(--lg-border-spec) !important;
+      box-shadow: 0 6px 18px rgba(235, 150, 80, 0.14), inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
+    }
+
+    /* Glowing Peach-Amber Indicator Dot on Active Full-Width Toggles */
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]::before,
+    #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgba(245, 158, 86, 0.65)"]::before {
+      content: "";
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid var(--lg-accent-dot);
+      box-shadow: 0 0 10px 2px rgba(245, 158, 86, 0.75);
+      transform: translateY(-50%);
+    }
+
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]:hover,
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgba(245, 158, 86, 0.65)"]:hover {
+      box-shadow: 0 8px 22px rgba(235, 150, 80, 0.22), inset 0 1px 1px #ffffff !important;
+    }
+
+    /* Secondary Action Buttons (UNDO, CLEAR, Inactive Toggles) */
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"],
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgba(255, 255, 255, 0.8)"] {
+      background: rgba(255, 255, 255, 0.48) !important;
+      color: var(--lg-text-mid) !important;
+      border: 1px solid var(--lg-border-spec) !important;
+      box-shadow: var(--lg-shadow-pill) !important;
+    }
+
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"]:hover,
+    #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgba(255, 255, 255, 0.8)"]:hover {
+      background: rgba(255, 255, 255, 0.78) !important;
+      color: var(--lg-text-hi) !important;
+      box-shadow: 0 6px 16px rgba(42, 34, 26, 0.06), inset 0 1px 1px #ffffff !important;
+    }
+
+    /* Replace Image Upload Button (Elegant Gradient CTA Style) */
+    #root>div>div:first-child label[style*="padding: 7px 12px"] {
+      background: var(--lg-cta-gradient) !important;
+      border: 1px solid rgba(255, 255, 255, 0.7) !important;
+      color: #ffffff !important;
+      box-shadow: 0 8px 22px rgba(214, 120, 133, 0.25), inset 0 1px 1px rgba(255, 255, 255, 0.75) !important;
+      text-shadow: 0 1px 2px rgba(120, 50, 60, 0.18);
+    }
+
+    #root>div>div:first-child label[style*="padding: 7px 12px"]:hover {
+      background: var(--lg-cta-gradient-hover) !important;
+      box-shadow: 0 10px 26px rgba(214, 120, 133, 0.36), inset 0 1px 1px #ffffff !important;
+      transform: translateY(-1px);
+    }
+
+    /* ───────────── Inputs, Dropdowns & Preset Grid ───────────── */
+    #root button[style*="text-align: left"][style*="justify-content: space-between"],
+    #root input[type="text"],
+    #root select {
+      font-family: var(--lg-sans) !important;
+      font-size: 11px !important;
+      font-weight: 500 !important;
+      background: rgba(255, 255, 255, 0.56) !important;
+      color: var(--lg-text-hi) !important;
+      border: 1px solid var(--lg-border-spec) !important;
+      border-radius: 14px !important;
+      padding: 10px 14px !important;
+      box-shadow: var(--lg-shadow-pill) !important;
+      transition: all 0.2s var(--lg-ease) !important;
+    }
+
+    #root button[style*="text-align: left"][style*="justify-content: space-between"]:hover,
+    #root input[type="text"]:hover,
+    #root select:hover {
+      background: rgba(255, 255, 255, 0.8) !important;
+    }
+
+    #root input[type="text"]:focus,
+    #root select:focus {
+      outline: none !important;
+      border-color: var(--lg-accent-gold) !important;
+      background: rgba(255, 255, 255, 0.92) !important;
+      box-shadow: 0 0 0 3px rgba(223, 154, 87, 0.18) !important;
+    }
+
+    #root div[style*="display: grid"] {
+      background: rgba(255, 255, 255, 0.45) !important;
+      border: 1px solid var(--lg-border-spec) !important;
+      border-radius: 16px !important;
+      margin-top: 6px !important;
+      padding: 10px !important;
+      gap: 8px !important;
+      box-shadow: var(--lg-shadow-card) !important;
+    }
+
+    #root div[style*="display: grid"] img {
+      border-radius: 8px !important;
+      outline: 1px solid rgba(255, 255, 255, 0.8) !important;
+      transition: outline-color 0.2s, transform 0.2s;
+    }
+
+    #root div[style*="display: grid"] img[style*="1.5px"] {
+      outline: 2px solid var(--lg-accent-amber) !important;
+      box-shadow: 0 4px 12px rgba(201, 127, 61, 0.25);
+    }
+
+    /* Palette Swatches */
+    #root button[style*="width: 34px"] {
+      border: 1px solid var(--lg-border-spec) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+    }
+
+    #root button[style*="width: 34px"][style*="2px solid"] {
+      border: 2px solid var(--lg-accent-amber) !important;
+      box-shadow: 0 0 12px rgba(223, 154, 87, 0.4);
+    }
+
+    /* ───────────── Custom Range Sliders (Thin Track + Soft-Shadowed Graphite Thumb) ───────────── */
+    #root input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100% !important;
+      height: 18px;
+      background: transparent !important;
+      cursor: pointer;
+      margin: 2px 0 0 0;
+    }
+
+    #root input[type="range"]:focus {
+      outline: none;
+    }
+
+    #root input[type="range"]::-webkit-slider-runnable-track {
+      height: 2.5px;
+      background: linear-gradient(90deg, rgba(223, 154, 87, 0.65) 0%, var(--lg-track) 55%);
+      border-radius: 999px;
+    }
+
+    #root input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 12px;
+      height: 12px;
+      margin-top: -4.75px;
+      border-radius: 50%;
+      background: var(--lg-text-hi);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(42, 34, 26, 0.28), 0 0 0 1px rgba(42, 34, 26, 0.08);
+      transition: transform 0.15s var(--lg-ease), box-shadow 0.2s, background-color 0.15s;
+    }
+
+    #root input[type="range"]:hover::-webkit-slider-thumb,
+    #root input[type="range"]:focus-visible::-webkit-slider-thumb {
+      transform: scale(1.18);
+      background: var(--lg-accent-amber);
+      box-shadow: 0 3px 10px rgba(201, 127, 61, 0.45);
+    }
+
+    #root input[type="range"]::-moz-range-track {
+      height: 2.5px;
+      background: linear-gradient(90deg, rgba(223, 154, 87, 0.65) 0%, var(--lg-track) 55%);
+      border-radius: 999px;
+    }
+
+    #root input[type="range"]::-moz-range-thumb {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--lg-text-hi);
+      border: 2px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(42, 34, 26, 0.28);
+    }
+
+    /* ───────────── Changelog & Sidebar Footer ───────────── */
+    #root>div>div:first-child>div[style*="margin-top: 28px"] {
+      border-top: 1px solid rgba(255, 255, 255, 0.65) !important;
+      padding-top: 14px !important;
+    }
+
+    #root>div>div:first-child>div[style*="margin-top: 28px"]>div {
+      font-family: var(--lg-sans) !important;
+      font-size: 9.5px !important;
+      font-weight: 500;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--lg-text-lo) !important;
+    }
+
+    /* ───────────── Viewport Workspace & Luminous Glass Stage ───────────── */
+    #root>div>div:last-child {
+      position: relative !important;
+      flex: 1 1 0% !important;
+      isolation: isolate;
+      background: transparent !important;
+    }
+
+    /* Soft Iridescent Light Leak Aura behind the Canvas */
+    #root>div>div:last-child::before {
+      content: "";
+      position: absolute;
+      inset: 6% 12%;
+      z-index: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 48% 46%, rgba(255, 255, 255, 0.78) 0%, rgba(244, 206, 170, 0.38) 38%, rgba(202, 220, 238, 0.30) 65%, transparent 82%);
+      filter: blur(60px);
+      opacity: 0.9;
+      animation: lgRibbonDrift 12s ease-in-out infinite;
+    }
+
+    /* Subtle Glass Specular Vignette */
+    #root>div>div:last-child::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 58%, rgba(232, 225, 216, 0.45) 100%);
+    }
+
+    /* ───────────── Canvas Glass Frame, Corner Brackets & Status Readout ───────────── */
+    #root>div>div:last-child>div[style*="line-height: 0"] {
+      position: relative;
+      z-index: 1;
+      padding: 10px;
+      border-radius: 26px;
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.24) 100%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.88);
+      box-shadow:
+        0 30px 80px rgba(45, 36, 26, 0.12),
+        0 8px 24px rgba(45, 36, 26, 0.05),
+        inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
+      animation: lgCanvasFloat 0.75s var(--lg-ease) backwards;
+    }
+
+    #root>div>div:last-child>div[style*="line-height: 0"]>canvas {
+      border-radius: 18px;
+    }
+
+    /* 4 Delicate Outer White/Champagne Corner Registration Brackets */
+    #root>div>div:last-child>div[style*="line-height: 0"]::before {
+      --bracket-color: rgba(255, 255, 255, 0.92);
+      content: "";
+      position: absolute;
+      inset: -10px;
+      border-radius: 32px;
+      pointer-events: none;
+      background:
+        linear-gradient(var(--bracket-color), var(--bracket-color)) left top / 18px 1.5px no-repeat,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) left top / 1.5px 18px no-repeat,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) right top / 18px 1.5px no-repeat,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) right top / 1.5px 18px no-repeat,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) left bottom / 18px 1.5px no-repeat,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) left bottom / 1.5px 18px no-repeat,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) right bottom / 18px 1.5px no-repeat,
+        linear-gradient(var(--bracket-color), var(--bracket-color)) right bottom / 1.5px 18px no-repeat;
+    }
+
+    /* Bottom-Left Studio Indicator */
+    #root>div>div:last-child>div[style*="line-height: 0"]::after {
+      content: "\25CF   Created BY  \00B7  Nour";
+      position: absolute;
+      left: 6px;
+      bottom: -30px;
+      line-height: 1;
+      white-space: pre;
+      font-family: var(--lg-sans);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      color: var(--lg-text-mid);
+      pointer-events: none;
+      animation: lgPulse 3s ease-in-out infinite;
+    }
+
+    /* ───────────── Top-Right Floating Pill Buttons (Buy me a coffee + Download PNG) ───────────── */
+    #root>div>div:last-child>div:first-child {
+      top: 22px !important;
+      right: 24px !important;
+      gap: 12px !important;
+    }
+
+    #root>div>div:last-child>div:first-child>a,
+    #root>div>div:last-child>div:first-child>button {
+      padding: 11px 22px !important;
+      font-family: var(--lg-sans) !important;
+      font-size: 11.5px !important;
+      font-weight: 600 !important;
+      text-transform: none !important;
+      letter-spacing: 0.03em !important;
+      border-radius: 999px !important;
+      transition: all 0.22s var(--lg-ease) !important;
+    }
+
+    /* Secondary Top-Right Pill ("Buy me a coffee") - Hidden */
+    #root>div>div:last-child>div:first-child>a {
+      display: none !important;
+    }
+
+
+    #root>div>div:last-child>div:first-child>a::before {
+      content: "☕  ";
+      font-size: 11px;
+      opacity: 0.8;
+    }
+
+    #root>div>div:last-child>div:first-child>a:hover {
+      background: rgba(255, 255, 255, 0.92) !important;
+      box-shadow: 0 12px 28px rgba(42, 34, 26, 0.1), inset 0 1px 1px #ffffff !important;
+      transform: translateY(-1px);
+    }
+
+    /* Primary Top-Right Pill ("Download PNG" in Rose-to-Peach-Amber Gradient) */
+    #root>div>div:last-child>div:first-child>button {
+      background: var(--lg-cta-gradient) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.65) !important;
+      box-shadow: 0 10px 26px rgba(214, 120, 133, 0.34), inset 0 1px 1px rgba(255, 255, 255, 0.75) !important;
+      text-shadow: 0 1px 2px rgba(120, 50, 60, 0.18);
+    }
+
+    #root>div>div:last-child>div:first-child>button::before {
+      content: "↓  ";
+      font-weight: 700;
+    }
+
+    #root>div>div:last-child>div:first-child>button:hover {
+      background: var(--lg-cta-gradient-hover) !important;
+      box-shadow: 0 14px 32px rgba(214, 120, 133, 0.46), inset 0 1px 1px #ffffff !important;
+      transform: translateY(-1px);
+    }
+
+    #root>div>div:last-child>div:first-child>a:active,
+    #root>div>div:last-child>div:first-child>button:active {
+      transform: translateY(0);
+    }
+
+    /* ───────────── Bottom-Right Attribution Credits (Hidden) ───────────── */
+    #root>div>div:last-child>div[style*="max-width: 280px"] {
+      display: none !important;
+    }
+
+    #root>div>div:last-child>div[style*="max-width: 280px"] a {
+      color: var(--lg-text-hi) !important;
+      font-weight: 600;
+      border-bottom: 1px solid rgba(43, 40, 37, 0.3) !important;
+      transition: color 0.2s, border-color 0.2s;
+    }
+
+    #root>div>div:last-child>div[style*="max-width: 280px"] a:hover {
+      color: var(--lg-accent-amber) !important;
+      border-bottom-color: var(--lg-accent-amber) !important;
+    }
+
+    /* ───────────── Focus & Reduced Motion Accessibility ───────────── */
+    #root button:focus-visible,
+    #root a:focus-visible,
+    #root label:focus-within {
+      outline: 2px solid var(--lg-accent-gold) !important;
+      outline-offset: 2px !important;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      #root *,
+      #root *::before,
+      #root *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+    }
+
+    /* إخفاء خيار الصور الجاهزة والفاصل */
+    #root button:has(span:first-child:is([style*="Select preset image"])),
+    #root div[style*="Select preset image"],
+    #root div:has(> button > span:first-child),
+    #root div[style*="margin-bottom: 14px"]:has(button:first-child) {
+      display: none !important;
+    }
+
+    /* إخفاء عنوان Choose YS Image وزر الاختيار وفاصل or */
+    #root>div>div:first-child [style*="letter-spacing: 0.14em"]~div:nth-child(n+8):nth-child(-n+10) {
+      display: none !important;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root">
+    <div
+      style="display: flex; background: rgb(236, 231, 225); font-family: system-ui, -apple-system, sans-serif; flex-direction: column-reverse; min-height: 100dvh;">
+      <div
+        style="padding: 24px 18px; background: rgba(255, 255, 255, 0.58); backdrop-filter: blur(24px); flex-shrink: 0; width: 100%; border-top: 1px solid rgba(255, 255, 255, 0.85);">
+        <div style="font-size: 14px; font-weight: 600; margin-bottom: 2px; color: rgb(43, 40, 37);">Brand Asset
+          Generator <span
+            style="font-size: 9px; font-weight: 600; color: rgb(201, 127, 61); letter-spacing: 0.1em;">v1.1</span>
+        </div>
+        <div
+          style="font-size: 9px; color: rgb(110, 104, 96); font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; margin-bottom: 16px;">
+          Tool created by <a href="https://www.stoyanov.works" target="_blank" rel="noopener noreferrer"
+            style="color: rgb(43, 40, 37); text-decoration: none; border-bottom: 1px dotted rgb(110, 104, 96);">Yordan
+            Stoyanov</a></div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: rgba(255, 255, 255, 0.65); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 4px;">Randomize
+          All</button><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(255, 255, 255, 0.85); border-radius: 999px; background: rgba(255, 255, 255, 0.65); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 8px;">Randomize
+          All + Image</button>
+        <div
+          style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 12px; line-height: 1.4;">
+          Shuffles every parameter except chain settings. The + Image variant also picks a random preset image.</div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 0px; padding-top: 0px; border-top-width: medium; border-top-style: none; border-top-color: currentcolor; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Image</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div
+          style="display: none !important; font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">
+          Choose YS Image
+        </div>
+        <div style="margin-bottom: 14px;"><button
+            style="width: 100%; padding: 7px 8px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; border: 1px solid rgba(255, 255, 255, 0.85); border-radius: 14px; background: rgba(255, 255, 255, 0.56); color: rgb(43, 40, 37); cursor: pointer; display: flex; justify-content: space-between; align-items: center; text-align: left;"><span>Select
+              preset image...</span><span
+              style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span></button>
+        </div>
+        <div
+          style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(152, 145, 136); margin-bottom: 14px; text-align: center;">
+          or</div>
+        <div
+          style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">
+          Your Image</div><label
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.75); border-radius: 999px; background: linear-gradient(135deg, rgb(214, 120, 133), rgb(244, 191, 130)); color: rgb(255, 255, 255); cursor: pointer; transition: 0.15s; display: block; text-align: center; margin-bottom: 22px;">Replace
+          Image<input accept="image/*" type="file" style="display: none;"></label>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Image
+              Opacity</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">0.85</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Fade the background image</div><input min="0" max="1" step="0.05" type="range" value="0.85"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Pixelate</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div
+          style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 8px; line-height: 1.4;">
+          Click on the canvas to place pixelation zones</div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Pixel
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">16</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Mosaic block size - larger = blockier</div><input min="2" max="60" step="2" type="range" value="16"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Zone
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">100</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Half-width of each square pixelation zone</div><input min="20" max="400" step="10" type="range" value="100"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 4px;">Stroke
+          On</button>
+        <div style="display: flex; gap: 6px; margin-bottom: 4px;"><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; flex: 1 1 0%;">Undo</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; flex: 1 1 0%;">Clear</button>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61); margin-bottom: 4px;">
+          0 zones placed</div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Frame Text</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Crosshair Frame</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Chain</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 8px;">Chain
+          On</button>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Count</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">11</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Number of circles in the chain</div><input min="3" max="15" step="1" type="range" value="11"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Angle</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">45</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Direction of chain - 0 vertical, 45 diagonal, 90 horizontal</div><input min="0" max="180" step="1"
+            type="range" value="45" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Base
+              Radius</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">250</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Size of the center circle</div><input min="30" max="400" step="5" type="range" value="250"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Size
+              Ratio</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">0.79</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Size multiplier per step - below 1 shrinks outward</div><input min="0.5" max="1.2" step="0.01" type="range"
+            value="0.79" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s; width: 100%; margin-bottom: 4px;">Intersections
+          On</button>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Marker
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">5.0</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Dot size at each adjacent-circle intersection</div><input min="2" max="15" step="0.5" type="range" value="5"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Detection</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px;"><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s;">Combined</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Contrast</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Bright</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Dark</button>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Block
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">16</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Analysis grid resolution - smaller = more detail</div><input min="8" max="64" step="4" type="range"
+            value="16" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Threshold</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">30</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Min score to place a circle - higher = fewer, stronger hits</div><input min="0" max="80" step="1"
+            type="range" value="30" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Max
+              Circles</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">80</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Cap on total circles placed</div><input min="5" max="300" step="5" type="range" value="80"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Min
+              Distance</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">40</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Spacing between circle centers - prevents clustering</div><input min="10" max="100" step="5" type="range"
+            value="40" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Shapes</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="display: flex; gap: 4px; margin-bottom: 8px;"><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(245, 158, 86, 0.65); border-radius: 999px; background: rgba(245, 168, 102, 0.22); color: rgb(43, 40, 37); cursor: pointer; transition: 0.15s;">Circle</button><button
+            style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1px solid rgba(255, 255, 255, 0.8); border-radius: 999px; background: rgba(255, 255, 255, 0.48); color: rgb(110, 104, 96); cursor: pointer; transition: 0.15s;">Square</button>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Min
+              Radius</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">4</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Smallest circle size (low-score regions)</div><input min="2" max="30" step="1" type="range" value="4"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Max
+              Radius</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">24</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Largest circle size (high-score regions)</div><input min="10" max="120" step="2" type="range" value="24"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Stroke</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">1.0</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Circle outline thickness</div><input min="0.3" max="3" step="0.1" type="range" value="1"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Size
+              Seed</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">42</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Random seed for size variation - change for different distributions</div><input min="1" max="999" step="1"
+            type="range" value="42" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Label
+              Size</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">8</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Font size of x,y coordinate labels</div><input min="4" max="30" step="1" type="range" value="8"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Overlay
+              Opacity</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">1.00</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Master opacity for all circles, lines, dots, and text</div><input min="0" max="1" step="0.05" type="range"
+            value="1" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Connections</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Max
+              Distance</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">150</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Circles within this range get connected - 0 hides lines</div><input min="0" max="400" step="10" type="range"
+            value="150" style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 2px;"><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.08em; color: rgb(43, 40, 37);">Line
+              Weight</span><span
+              style="font-size: 10px; font-family: system-ui, -apple-system, sans-serif; color: rgb(201, 127, 61);">0.8</span>
+          </div>
+          <div
+            style="font-size: 8px; font-family: system-ui, -apple-system, sans-serif; color: rgb(152, 145, 136); margin-bottom: 4px; line-height: 1.4;">
+            Thickness of connecting lines</div><input min="0.2" max="2" step="0.1" type="range" value="0.8"
+            style="width: 100%; accent-color: rgb(201, 127, 61);">
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Palette</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Artboard Size</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Texture / Noise</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">+</span>
+        </div>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Export</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div><button
+          style="padding: 7px 12px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.04em; border: 1.5px solid rgba(255, 255, 255, 0.75); border-radius: 999px; background: linear-gradient(135deg, rgb(214, 120, 133), rgb(244, 191, 130)); color: rgb(255, 255, 255); cursor: pointer; transition: 0.15s; width: 100%;">Download
+          PNG</button>
+        <div
+          style="font-size: 9px; font-family: system-ui, -apple-system, sans-serif; text-transform: uppercase; letter-spacing: 0.14em; color: rgb(43, 40, 37); margin-bottom: 10px; margin-top: 22px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.75); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
+          <span>Changelog</span><span
+            style="font-size: 13px; color: rgb(110, 104, 96); font-weight: 300; width: 14px; text-align: center;">−</span>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="font-size: 10px; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">v1.1
+            <span style="color: rgb(201, 127, 61);">2026-10-19</span>
+          </div>
+          <div style="font-size: 9px; color: rgb(110, 104, 96); line-height: 1.4; margin-bottom: 6px;">Thank you for
+            around 18,000 visits a month. It inspires me to keep improving this tool and to build more.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Loads about 8x less data on first
+            visit.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Sliders redraw smoothly, even on
+            large sizes.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Works on phones: canvas on top,
+            controls below.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Download PNG works on iPhone and
+            iPad.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Pick preset images from a
+            thumbnail grid.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Clearer image controls: choose a
+            YS image or upload your own.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Edit the four corner texts.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">"Size" is now "Artboard Size".
+          </div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Version number and this changelog.
+          </div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Focused on one tool: Circle
+            Mapper.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Quick Download PNG button at the
+            top right.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">Contact line under the canvas, and
+            links to the portfolio.</div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">New "Buy me a coffee" link.</div>
+        </div>
+        <div style="margin-bottom: 14px;">
+          <div style="font-size: 10px; letter-spacing: 0.08em; color: rgb(43, 40, 37); margin-bottom: 4px;">v1.0
+            <span style="color: rgb(201, 127, 61);">2026-04-30</span>
+          </div>
+          <div style="font-size: 9px; color: rgb(152, 145, 136); line-height: 1.4;">First public release.</div>
+        </div>
+        <div style="margin-top: 28px; padding: 10px 0px; border-top: 1px solid rgba(255, 255, 255, 0.75);">
+          <div style="font-size: 9px; color: rgb(152, 145, 136); font-family: system-ui, -apple-system, sans-serif;">
+            1200x1600 / White / Dark</div>
+        </div>
+      </div>
+      <div
+        style="position: relative; display: flex; align-items: center; justify-content: center; background: transparent; overflow: hidden; padding: 52px 20px 76px;">
+        <div style="position: absolute; top: 18px; right: 18px; z-index: 10; display: flex; gap: 10px;"><a
+            href="https://www.buymeacoffee.com/yordan_stoyanov" target="_blank" rel="noopener noreferrer"
+            style="display: inline-block; text-decoration: none; cursor: pointer; padding: 11px 22px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; letter-spacing: 0.03em; border-radius: 999px; background: rgba(255, 255, 255, 0.75); color: rgb(43, 40, 37); border: 1px solid rgba(255, 255, 255, 0.9);">Buy
+            me a coffee</a><button
+            style="display: inline-block; text-decoration: none; cursor: pointer; padding: 11px 22px; font-size: 11px; font-family: system-ui, -apple-system, sans-serif; font-weight: 600; letter-spacing: 0.03em; border-radius: 999px; background: linear-gradient(135deg, rgb(214, 120, 133), rgb(244, 191, 130)); color: rgb(255, 255, 255); border: 1px solid rgba(255, 255, 255, 0.65);">Download
+            PNG</button></div>
+        <div style="box-shadow: rgba(45, 36, 26, 0.12) 0px 30px 80px; line-height: 0;"><canvas
+            style="width: 402px; height: 536px; display: block; cursor: crosshair;" width="1200" height="1600"></canvas>
+        </div>
+        <div
+          style="position: absolute; right: 20px; bottom: 18px; max-width: 280px; font-size: 10px; line-height: 1.55; font-family: -apple-system, BlinkMacSystemFont, sans-serif; color: rgb(110, 104, 96); text-align: right; letter-spacing: 0.02em; pointer-events: none;">
+          Tool created by <a href="https://www.stoyanov.works" target="_blank" rel="noopener noreferrer"
+            style="color: rgb(43, 40, 37); text-decoration: none; border-bottom: 1px solid rgba(43, 40, 37, 0.3); pointer-events: auto;">Yordan
+            Stoyanov</a><br>Questions, or made something with it? Send it to <a href="mailto:yordan@stoyanov.works"
+            style="color: rgb(43, 40, 37); text-decoration: none; border-bottom: 1px solid rgba(43, 40, 37, 0.3); pointer-events: auto;">yordan@stoyanov.works</a>.
+          Happy to chat.</div>
+      </div>
+    </div>
+  </div>
+</body>
+
+</html> 
+

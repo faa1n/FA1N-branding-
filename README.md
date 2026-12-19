@@ -167,9 +167,8 @@ The photo you started from never leaves your device; only the finished poster is
 
 ```
 public/              what the browser gets
-  index.html         the Studio page: the welcome intro, then the editor
-  studio/            the editor: engine.js (draws the poster), classic.js, fa1n.js and calligraphy.js (the three styles), subject.js (the subject cut-out), cutout.js and cutout-worker.js (the AI cut-out, run in the browser), shared.js, app.js (panel and stage), studio.css
-  presets/           your own preset photos, listed in presets.json (empty until you add some)
+  index.html         the Studio: the editor bundle plus the FA1N styling and the platform hooks
+  assets/            the prebuilt editor bundle (there is no source project; it is patched by hand)
   platform/          accounts, profiles, works, Explore, Publish, moderation: plain JS modules and platform.css
   *.html             page shells the server fills in (title, link previews, the data the page needs)
   sw.js, icon-*.png  the installed app: its service worker (only the offline page is cached) and home-screen icons
@@ -177,6 +176,7 @@ server/              Express app: API, pages, sign-in, uploads, SQLite (node:sql
 scripts/             backup, make-admin
 test/                API tests (node --test)
 data/                database and uploads, created at runtime, never committed
+_archive/            files from the first version, kept for reference
 ```
 
 `PRODUCT.md` describes who the site is for and its principles. `DESIGN.md` is the design system: colours, type, motion, components, and the rules for the platform pages and the Studio integration.
@@ -187,18 +187,6 @@ Passwords are hashed with scrypt. Sessions, password-reset and confirmation link
 
 ## Credits
 
-FA1N, its identity, the Studio (engine and panel in `public/studio/`) and the platform: Nour.
+The poster editor is built on the open **Brand Assets Generator** by Yordan Stoyanov (brand-generator.stoyanov.works). Its credits and corner texts still appear as defaults inside the canvas. Check the original's license terms before launching publicly, and keep its credit.
 
-The brand face is Telegraf, self-hosted in `public/fonts/` (also the poster's default text); Arabic uses the device's Arabic face. From Google Fonts under the SIL Open Font License: JetBrains Mono (the numbers in FA1N), plus Inter, Space Grotesk, IBM Plex Mono, Playfair Display and Instrument Serif offered under Corner Notes > Typeface. Interface text uses the device's system font.
-
-The Calligraphy style finds the subject with IS-Net (Qin et al., "Highly Accurate Dichotomous Image Segmentation", Apache License 2.0), stored compressed in `public/vendor/isnet-1/` (47 MB), run by ONNX Runtime Web 1.31.1 (MIT, `public/vendor/onnxruntime-1.31.1/`, 28 MB) on WebGPU or WebAssembly. Both are fetched in the background soon after the first photo is on screen (so Calligraphy finds the person already cut out) and cached by the browser for a year; the photo never leaves the device. The server's Content-Security-Policy allows `'wasm-unsafe-eval'` for this.
-
-No photos are bundled. To offer your own presets, put them in `public/presets/` and list them in `public/presets/presets.json`:
-
-```json
-[
-  { "file": "night-walk.jpg", "name": "Night Walk", "thumb": "thumbs/night-walk.jpg" }
-]
-```
-
-`thumb` is optional (about 320 px wide). The first entry is the Studio's starting photo. With an empty list the Studio starts from a placeholder field and hides the preset picker.
+FA1N, its identity and the platform around the editor: Nour.

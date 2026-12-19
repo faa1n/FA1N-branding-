@@ -3,14 +3,13 @@ import { cspSources } from './thirdparty.js';
 import { HttpError } from './util.js';
 
 // The editor page ships its own inline scripts and styles, so 'unsafe-inline' stays; everything else is locked
-// to this site, plus the Turnstile and analytics hosts when those are switched on. 'wasm-unsafe-eval' lets the
-// Studio's subject cut-out compile its WebAssembly runtime (public/vendor); it allows no JavaScript eval.
+// to this site, plus the Turnstile and analytics hosts when those are switched on.
 function csp() {
   const extra = cspSources();
   const list = (base, more) => [base, ...more].join(' ');
   return [
     "default-src 'self'",
-    list("script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'", extra.script),
+    list("script-src 'self' 'unsafe-inline'", extra.script),
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' data: https://fonts.gstatic.com",
     "img-src 'self' data: blob:",

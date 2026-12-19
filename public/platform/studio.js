@@ -1,5 +1,5 @@
-// The platform around the Studio (/studio/app.js): Explore and the account on the welcome screen,
-// and Explore, language, Publish and the account beside Download PNG.
+// The Studio is the original editor, untouched. This module only adds the platform around it:
+// Explore and the account on the welcome screen, and Publish / account beside Download PNG.
 // Publishing sends the finished poster (the editor's own export canvas), never the photo.
 
 import {
@@ -38,8 +38,8 @@ import {
 const doc = document.documentElement;
 doc.classList.add('fx-studio');
 
-const ROW = '#root .st-bar'; // the editor's top-right action row
-const editorCanvas = () => document.querySelector('#root .st-print canvas');
+const ROW = '#root>div>div:last-child>div:first-child'; // the editor's top-right action row
+const editorCanvas = () => document.querySelector('#root>div>div:last-child canvas');
 const MAX_ORIGINAL = 20 * 1024 * 1024;
 
 // ───────────── What the person is working on ─────────────
@@ -166,7 +166,7 @@ function mountStage() {
 
 // ───────────── Full view: the poster alone on the whole screen, to look at its small marks ─────────────
 
-const CANVAS = '#root .st-print > canvas';
+const CANVAS = '#root>div>div:last-child>div[style*="line-height: 0"]>canvas';
 
 // A corner button on the poster itself. It sits beside the canvas, so pressing it never places a zone.
 function mountView() {
@@ -341,6 +341,18 @@ function openViewer(from) {
     $('.fx-viewer__close', layer).focus({ preventScroll: true });
   }, 'image/png');
 }
+
+// React replaces the static snapshot when it starts, and may redraw later: put the controls back.
+let queued = false;
+new MutationObserver(() => {
+  if (queued) return;
+  queued = true;
+  requestAnimationFrame(() => {
+    queued = false;
+    mountStage();
+    mountView();
+  });
+}).observe($('#root') || document.body, { childList: true, subtree: true });
 
 onMe(() => {
   paintWelcome();
@@ -524,7 +536,7 @@ function openAuthSheet() {
 // ───────────── First visit: three tips ─────────────
 
 // Nobody is asked to sign in to try the Studio. The first time someone lands in it they get three short
-// tips instead, each pointing at the real control: choose a photo, press Shuffle the look, then keep the poster.
+// tips instead, each pointing at the real control: choose a photo, press Randomize, then keep the poster.
 // Nothing is blocked while they show; Skip (or finishing) is remembered, so they never come back.
 const TIPS_KEY = 'fa1n-tips-done';
 
@@ -538,31 +550,28 @@ const tipsDone = () => {
 
 const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 const textIs = (el, en) => textOf(el) === t(en);
+const textStarts = (el, en) => textOf(el).startsWith(t(en));
 
 const TIPS = [
   {
-    target: () => [document.querySelector('#root .st-upload'), document.querySelector('#root .st-picker')],
+    target: () => [
+      document.querySelector('#root input[type="file"]')?.closest('label'),
+      [...document.querySelectorAll('#root button')].find((b) => textStarts(b, 'Browse sample photos')),
+    ],
     title: 'Start with a photo',
-    body: 'Choose one of yours, or pick one of the ready photos.',
-    // Moves on by itself once a photo is chosen, or a ready photo is picked.
+    body: 'Choose one of yours, or browse the sample photos.',
+    // Moves on by itself once a photo is picked.
     listen: (next) => {
       const onChange = (e) => {
         if (e.target.matches?.('input[type="file"]') && e.target.files?.length) next();
       };
-      const onPick = (e) => {
-        if (e.target.closest?.('#root .st-sample')) setTimeout(next, 300);
-      };
       document.addEventListener('change', onChange, true);
-      document.addEventListener('click', onPick, true);
-      return () => {
-        document.removeEventListener('change', onChange, true);
-        document.removeEventListener('click', onPick, true);
-      };
+      return () => document.removeEventListener('change', onChange, true);
     },
   },
   {
-    target: () => [...document.querySelectorAll('#root button')].find((b) => textIs(b, 'Shuffle the look')),
-    title: 'Now press Shuffle the look',
+    target: () => [...document.querySelectorAll('#root button')].find((b) => textIs(b, 'Randomize All')),
+    title: 'Now press Randomize',
     body: 'Every press gives your photo a new look. Keep pressing until you like one; the sliders below fine-tune it.',
     listen: (next, target) => {
       const onClick = () => setTimeout(next, 900);

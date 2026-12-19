@@ -1,0 +1,751 @@
+<!--
+    PEARL LIQUID-GLASS THEME (light)
+    Strictly CSS & inline-style overrides. Zero DOM mutations, zero JS changes.
+    Targets React runtime inline styles via attribute selectors + !important.
+    To use your own 3D-ribbon render, set --lg-ribbon-image below to url("./your-bg.webp").
+  -->
+<style>
+  :root {
+    /* Placeholder: replace `none` with url("./ribbons.webp") to use a real render */
+    --lg-ribbon-image: none;
+
+    --lg-pearl: #fbf8f3;
+    --lg-ivory: #f5f0e7;
+    --lg-silver: #e7e9ee;
+    --lg-mist: #c9d4e2;
+    --lg-champagne: #e6cfa6;
+
+    --lg-glass: rgba(255, 255, 255, 0.42);
+    --lg-glass-hi: rgba(255, 255, 255, 0.62);
+    --lg-glass-lo: rgba(255, 255, 255, 0.24);
+    --lg-rim: rgba(255, 255, 255, 0.6);
+    --lg-rim-champagne: rgba(230, 207, 166, 0.55);
+    --lg-hairline: rgba(40, 38, 34, 0.08);
+    --lg-track: rgba(60, 64, 74, 0.12);
+
+    --lg-text-hi: #2b2a28;
+    --lg-text-mid: #6e6b66;
+    --lg-text-lo: #9b978f;
+
+    --lg-amber: #d9963a;
+    --lg-amber-soft: rgba(240, 170, 90, 0.16);
+    --lg-amber-glow: rgba(244, 170, 96, 0.55);
+    --lg-cta: linear-gradient(135deg, #f7c08a 0%, #f2a07e 48%, #e98ea2 100%);
+    --lg-cta-hover: linear-gradient(135deg, #f9c995 0%, #f4a886 48%, #ed97aa 100%);
+    --lg-cta-shadow: 0 8px 24px rgba(236, 140, 120, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+
+    --lg-shadow: 0 10px 30px rgba(0, 0, 0, 0.05), 0 2px 6px rgba(0, 0, 0, 0.03);
+    --lg-edge: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(255, 255, 255, 0.25);
+
+    --lg-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, "Helvetica Neue", sans-serif;
+    --lg-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    color-scheme: light;
+  }
+
+  html,
+  body {
+    margin: 0;
+    min-height: 100%;
+    color: var(--lg-text-hi);
+    font-family: var(--lg-sans) !important;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background-color: var(--lg-pearl);
+    background-image:
+      var(--lg-ribbon-image),
+      radial-gradient(60% 45% at 12% 18%, rgba(255, 214, 186, 0.75), transparent 62%),
+      radial-gradient(50% 45% at 88% 12%, rgba(196, 214, 236, 0.85), transparent 62%),
+      radial-gradient(55% 50% at 78% 88%, rgba(250, 200, 208, 0.55), transparent 62%),
+      radial-gradient(45% 40% at 22% 92%, rgba(206, 222, 240, 0.75), transparent 62%),
+      linear-gradient(135deg, #fbf8f3 0%, #f4efe7 48%, #eef1f6 100%);
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-attachment: fixed;
+  }
+
+  /* Force the system font over the runtime's inline "JetBrains Mono" */
+  #root,
+  #root * {
+    font-family: var(--lg-sans) !important;
+  }
+
+  ::selection {
+    background: rgba(242, 160, 126, 0.35);
+    color: var(--lg-text-hi);
+  }
+
+  @keyframes lgCanvasReveal {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.985);
+      filter: blur(6px);
+    }
+
+    100% {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  @keyframes lgRibbonDrift {
+
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(-8deg) scale(1);
+    }
+
+    50% {
+      transform: translate3d(1.5%, -1.5%, 0) rotate(-5deg) scale(1.04);
+    }
+  }
+
+  @keyframes lgPulse {
+
+    0%,
+    100% {
+      opacity: 1;
+      box-shadow: 0 0 0 0 var(--lg-amber-glow);
+    }
+
+    50% {
+      opacity: 0.6;
+      box-shadow: 0 0 0 4px rgba(244, 170, 96, 0);
+    }
+  }
+
+  /* ───────────── App shell ───────────── */
+  #root>div {
+    background: transparent !important;
+  }
+
+  @media (min-width: 901px) {
+    #root>div {
+      flex-direction: row !important;
+      height: 100dvh !important;
+      overflow: hidden !important;
+    }
+  }
+
+  /* ───────────── Sidebar: floating liquid-glass slab ───────────── */
+  #root>div>div:first-child {
+    position: relative;
+    z-index: 2;
+    box-sizing: border-box;
+    background:
+      linear-gradient(180deg, var(--lg-glass-hi) 0%, var(--lg-glass) 40%, var(--lg-glass-lo) 100%) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
+    border: 1px solid var(--lg-rim) !important;
+    border-radius: 26px;
+    box-shadow: var(--lg-edge), 0 0 0 0.5px var(--lg-rim-champagne), var(--lg-shadow), 0 30px 60px rgba(120, 110, 95, 0.08);
+    padding: 26px 22px 30px !important;
+    color: var(--lg-text-hi);
+    counter-reset: lgsec;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(0, 0, 0, 0.12) transparent;
+  }
+
+  @media (min-width: 901px) {
+
+    #root>div>div:first-child,
+    #root>div>div:first-child[style*="width: 270px"],
+    #root>div>div:first-child[style*="width: 100%"] {
+      width: 320px !important;
+      min-width: 320px !important;
+      max-width: 320px !important;
+      height: calc(100dvh - 32px) !important;
+      margin: 16px 0 16px 16px;
+      overflow-y: auto !important;
+    }
+  }
+
+  @media (max-width: 900px) {
+    #root>div>div:first-child {
+      width: auto !important;
+      margin: 0 12px 12px;
+    }
+  }
+
+  #root>div>div:first-child::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  #root>div>div:first-child::-webkit-scrollbar-track {
+    background: transparent;
+    margin: 20px 0;
+  }
+
+  #root>div>div:first-child::-webkit-scrollbar-thumb {
+    background: rgba(0, 0, 0, 0.1);
+    border-radius: 999px;
+  }
+
+  #root>div>div:first-child::-webkit-scrollbar-thumb:hover {
+    background: rgba(217, 150, 58, 0.5);
+  }
+
+  /* Sidebar Title */
+  #root>div>div:first-child>div:first-child {
+    font-size: 17px !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.01em !important;
+    color: var(--lg-text-hi) !important;
+    margin-bottom: 4px !important;
+  }
+
+  #root>div>div:first-child>div:first-child>span {
+    display: inline-block;
+    vertical-align: middle;
+    margin-left: 6px;
+    padding: 3px 8px;
+    font-size: 10px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.04em !important;
+    color: #b97a2a !important;
+    border-radius: 999px;
+    border: 1px solid rgba(230, 190, 130, 0.6);
+    background: linear-gradient(180deg, rgba(255, 240, 218, 0.9), rgba(250, 222, 186, 0.6));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  /* Sidebar Byline */
+  #root>div>div:first-child>div:nth-child(2) {
+    font-size: 11px !important;
+    letter-spacing: 0.01em !important;
+    color: var(--lg-text-lo) !important;
+    margin-bottom: 20px !important;
+  }
+
+  #root>div>div:first-child>div:nth-child(2)>a {
+    color: var(--lg-text-mid) !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.15) !important;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  #root>div>div:first-child>div:nth-child(2)>a:hover {
+    color: var(--lg-amber) !important;
+    border-bottom-color: var(--lg-amber) !important;
+  }
+
+  /* ───────────── Accordion Section Headers ───────────── */
+  #root>div>div:first-child [style*="letter-spacing: 0.14em"] {
+    counter-increment: lgsec;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.16em !important;
+    color: var(--lg-text-hi) !important;
+    border-top: 1px solid var(--lg-hairline) !important;
+    margin-top: 22px !important;
+    padding-top: 18px !important;
+    margin-bottom: 14px !important;
+    transition: color 0.2s;
+  }
+
+  #root>div>div:first-child [style*="letter-spacing: 0.14em"][style*="margin-top: 0px"] {
+    margin-top: 16px !important;
+    padding-top: 16px !important;
+  }
+
+  #root>div>div:first-child [style*="letter-spacing: 0.14em"]>span:first-child::before {
+    content: counter(lgsec, decimal-leading-zero);
+    margin-right: 10px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.04em;
+    color: var(--lg-amber);
+  }
+
+  #root>div>div:first-child [style*="letter-spacing: 0.14em"]:hover {
+    color: #000 !important;
+  }
+
+  /* Accordion + / − icons as tiny glass beads */
+  #root>div>div:first-child span[style*="width: 14px"] {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px !important;
+    height: 20px;
+    font-size: 13px !important;
+    font-weight: 400 !important;
+    line-height: 1;
+    color: var(--lg-amber) !important;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.55);
+    border: 1px solid var(--lg-rim);
+    box-shadow: inset 0 1px 0 #fff, 0 2px 6px rgba(0, 0, 0, 0.05);
+  }
+
+  /* ───────────── Field Labels, Numeric Readouts & Hints ───────────── */
+  #root>div>div:first-child [style*="text-transform: uppercase"][style*="letter-spacing: 0.08em"] {
+    font-size: 10.5px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0.1em !important;
+    color: var(--lg-text-mid) !important;
+  }
+
+  /* Numeric readouts: soft gold */
+  #root>div>div:first-child span[style*="color: rgb(85, 85, 85)"] {
+    font-variant-numeric: tabular-nums;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    color: #c0842f !important;
+  }
+
+  /* Hints */
+  #root>div>div:first-child [style*="font-size: 8px"] {
+    font-size: 11px !important;
+    line-height: 1.45 !important;
+    color: var(--lg-text-lo) !important;
+    margin-bottom: 8px !important;
+  }
+
+  /* "or" divider */
+  #root>div>div:first-child div[style*="text-align: center"][style*="letter-spacing: 0.08em"] {
+    display: flex !important;
+    align-items: center;
+    gap: 10px;
+    color: var(--lg-text-lo) !important;
+    font-size: 10px !important;
+  }
+
+  #root>div>div:first-child div[style*="text-align: center"][style*="letter-spacing: 0.08em"]::before,
+  #root>div>div:first-child div[style*="text-align: center"][style*="letter-spacing: 0.08em"]::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--lg-hairline), transparent);
+  }
+
+  /* Live zone counter */
+  #root>div>div:first-child>div[style*="rgb(153, 153, 153)"] {
+    font-size: 11px !important;
+    font-variant-numeric: tabular-nums;
+    color: var(--lg-amber) !important;
+    margin-top: 8px !important;
+    margin-bottom: 4px !important;
+  }
+
+  /* ───────────── Sidebar Buttons (base) ───────────── */
+  #root>div>div:first-child [style*="padding: 7px 12px"] {
+    position: relative;
+    padding: 11px 16px !important;
+    font-size: 11px !important;
+    font-weight: 600 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.12em !important;
+    border-radius: 14px !important;
+    transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.25s, transform 0.12s !important;
+  }
+
+  #root>div>div:first-child [style*="padding: 7px 12px"]:active {
+    transform: translateY(1px) scale(0.995);
+  }
+
+  /* Randomize buttons (children 3 & 4): champagne glass */
+  #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"] {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.75), rgba(250, 240, 224, 0.5)) !important;
+    color: var(--lg-text-hi) !important;
+    border: 1px solid var(--lg-rim-champagne) !important;
+    box-shadow: var(--lg-edge), 0 4px 14px rgba(180, 150, 110, 0.1) !important;
+  }
+
+  #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(34, 34, 34)"]:hover {
+    background: linear-gradient(180deg, #fff, rgba(252, 236, 214, 0.75)) !important;
+    border-color: rgba(230, 190, 130, 0.8) !important;
+    box-shadow: var(--lg-edge), 0 8px 20px rgba(200, 150, 90, 0.16) !important;
+  }
+
+  /* Sidebar DOWNLOAD (any other primary button): peach → rose gradient */
+  #root>div>div:first-child>button[style*="solid rgb(34, 34, 34)"]:not(:nth-child(3)):not(:nth-child(4)) {
+    background: var(--lg-cta) !important;
+    color: #fff !important;
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+    box-shadow: var(--lg-cta-shadow) !important;
+    text-shadow: 0 1px 2px rgba(160, 80, 60, 0.25);
+  }
+
+  #root>div>div:first-child>button[style*="solid rgb(34, 34, 34)"]:not(:nth-child(3)):not(:nth-child(4)):hover {
+    background: var(--lg-cta-hover) !important;
+    box-shadow: 0 12px 30px rgba(236, 140, 120, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  }
+
+  /* Active toggles (STROKE ON, CHAIN ON, COMBINED, CIRCLE …) */
+  #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"] {
+    background: linear-gradient(180deg, rgba(255, 246, 234, 0.95), rgba(255, 228, 204, 0.7)) !important;
+    color: #8a5a1c !important;
+    border: 1px solid rgba(240, 180, 120, 0.75) !important;
+    box-shadow: var(--lg-edge), 0 0 0 3px rgba(244, 170, 96, 0.12), 0 6px 18px rgba(240, 160, 100, 0.2) !important;
+  }
+
+  /* Glowing peach indicator dot on full-width active toggles */
+  #root>div>div:first-child>button[style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]::before {
+    content: "";
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #fff4e0, #f4a660 60%, #e9877a);
+    box-shadow: 0 0 10px var(--lg-amber-glow), 0 0 2px rgba(255, 255, 255, 0.9);
+    transform: translateY(-50%);
+  }
+
+  #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(85, 85, 85)"]:hover {
+    border-color: rgba(236, 160, 96, 0.95) !important;
+    box-shadow: var(--lg-edge), 0 0 0 4px rgba(244, 170, 96, 0.18), 0 8px 22px rgba(240, 160, 100, 0.28) !important;
+  }
+
+  /* Secondary buttons (UNDO, CLEAR, inactive toggles): clear glass */
+  #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"] {
+    background: rgba(255, 255, 255, 0.38) !important;
+    color: var(--lg-text-mid) !important;
+    border: 1px solid var(--lg-rim) !important;
+    box-shadow: var(--lg-edge), 0 2px 8px rgba(0, 0, 0, 0.03) !important;
+  }
+
+  #root>div>div:first-child [style*="padding: 7px 12px"][style*="solid rgb(221, 221, 221)"]:hover {
+    background: rgba(255, 255, 255, 0.7) !important;
+    color: var(--lg-text-hi) !important;
+    border-color: rgba(255, 255, 255, 0.95) !important;
+    box-shadow: var(--lg-edge), 0 6px 16px rgba(0, 0, 0, 0.06) !important;
+  }
+
+  /* Replace Image (upload): peach → rose gradient CTA */
+  #root>div>div:first-child label[style*="padding: 7px 12px"] {
+    background: var(--lg-cta) !important;
+    color: #fff !important;
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+    box-shadow: var(--lg-cta-shadow) !important;
+    text-shadow: 0 1px 2px rgba(160, 80, 60, 0.25);
+  }
+
+  #root>div>div:first-child label[style*="padding: 7px 12px"]:hover {
+    background: var(--lg-cta-hover) !important;
+    box-shadow: 0 12px 30px rgba(236, 140, 120, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.5) !important;
+  }
+
+  /* ───────────── Inputs, Dropdowns & Preset Grid ───────────── */
+  #root button[style*="text-align: left"][style*="justify-content: space-between"],
+  #root input[type="text"],
+  #root select {
+    font-size: 12px !important;
+    background-color: rgba(255, 255, 255, 0.5) !important;
+    color: var(--lg-text-hi) !important;
+    border: 1px solid var(--lg-rim) !important;
+    border-radius: 14px !important;
+    padding: 10px 12px 10px 14px !important;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 0 rgba(255, 255, 255, 0.8) !important;
+    transition: border-color 0.2s, background-color 0.2s, box-shadow 0.2s !important;
+  }
+
+  #root button[style*="text-align: left"][style*="justify-content: space-between"]:hover,
+  #root input[type="text"]:hover,
+  #root select:hover {
+    background-color: rgba(255, 255, 255, 0.75) !important;
+    border-color: rgba(255, 255, 255, 0.95) !important;
+  }
+
+  #root input[type="text"]:focus,
+  #root select:focus {
+    outline: none !important;
+    border-color: rgba(240, 170, 100, 0.8) !important;
+    box-shadow: 0 0 0 4px rgba(244, 170, 96, 0.15) !important;
+  }
+
+  #root div[style*="display: grid"] {
+    background: rgba(255, 255, 255, 0.45) !important;
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--lg-rim) !important;
+    border-radius: 16px !important;
+    margin-top: 6px;
+    padding: 8px !important;
+    gap: 6px !important;
+    box-shadow: var(--lg-edge), var(--lg-shadow);
+  }
+
+  #root div[style*="display: grid"] img {
+    border-radius: 10px;
+    outline: 1px solid rgba(255, 255, 255, 0.7) !important;
+    transition: outline-color 0.2s, transform 0.2s var(--lg-ease);
+  }
+
+  #root div[style*="display: grid"] img:hover {
+    transform: scale(1.04);
+  }
+
+  #root div[style*="display: grid"] img[style*="1.5px"] {
+    outline: 2px solid #f0a868 !important;
+    outline-offset: -2px !important;
+    box-shadow: 0 0 12px var(--lg-amber-glow);
+  }
+
+  /* Palette swatches */
+  #root button[style*="width: 34px"] {
+    border: 1px solid rgba(255, 255, 255, 0.8) !important;
+    border-radius: 10px !important;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+  }
+
+  #root button[style*="width: 34px"][style*="2px solid"] {
+    border: 2px solid #fff !important;
+    box-shadow: 0 0 0 2px #f0a868, 0 0 12px var(--lg-amber-glow);
+  }
+
+  /* ───────────── Range Sliders: hairline track + pearl thumb ───────────── */
+  #root input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100% !important;
+    height: 22px;
+    background: transparent !important;
+    cursor: pointer;
+    margin: 2px 0 0 0;
+  }
+
+  #root input[type="range"]:focus {
+    outline: none;
+  }
+
+  #root input[type="range"]::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 999px;
+    background: var(--lg-track);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  }
+
+  #root input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -7.5px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #fbf7f1 55%, #ece6dc 100%);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.14), 0 1px 2px rgba(0, 0, 0, 0.08);
+    transition: transform 0.18s var(--lg-ease), box-shadow 0.2s;
+  }
+
+  #root input[type="range"]:hover::-webkit-slider-thumb,
+  #root input[type="range"]:focus-visible::-webkit-slider-thumb {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 0 0 5px rgba(244, 170, 96, 0.18), 0 4px 12px rgba(0, 0, 0, 0.16);
+  }
+
+  #root input[type="range"]::-moz-range-track {
+    height: 3px;
+    border-radius: 999px;
+    background: var(--lg-track);
+  }
+
+  #root input[type="range"]::-moz-range-progress {
+    height: 3px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #f7c08a, #e98ea2);
+  }
+
+  #root input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ffffff 0%, #fbf7f1 55%, #ece6dc 100%);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 3px 8px rgba(0, 0, 0, 0.14);
+  }
+
+  /* ───────────── Changelog & Sidebar Footer ───────────── */
+  #root>div>div:first-child>div[style*="margin-top: 28px"] {
+    border-top: 1px solid var(--lg-hairline) !important;
+    padding-top: 14px !important;
+  }
+
+  #root>div>div:first-child>div[style*="margin-top: 28px"]>div {
+    font-size: 10px !important;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--lg-text-lo) !important;
+  }
+
+  /* ───────────── Stage: luminous ribbon atmosphere ───────────── */
+  #root>div>div:last-child {
+    position: relative !important;
+    flex: 1 1 0% !important;
+    isolation: isolate;
+    overflow: hidden;
+    background: transparent !important;
+  }
+
+  /* Curved light ribbons (layered elliptical bands) */
+  #root>div>div:last-child::before {
+    content: "";
+    position: absolute;
+    inset: -20%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 70% 38% at 30% 105%, transparent 46%, rgba(255, 255, 255, 0.95) 50%, rgba(247, 196, 160, 0.65) 54%, rgba(236, 160, 170, 0.35) 58%, transparent 64%),
+      radial-gradient(ellipse 80% 42% at 75% -5%, transparent 44%, rgba(255, 255, 255, 0.9) 49%, rgba(190, 208, 232, 0.75) 54%, rgba(210, 200, 230, 0.35) 59%, transparent 66%),
+      radial-gradient(ellipse 60% 30% at 95% 70%, transparent 46%, rgba(255, 255, 255, 0.8) 50%, rgba(240, 214, 176, 0.55) 55%, transparent 62%);
+    filter: blur(14px) saturate(120%);
+    opacity: 0.9;
+    animation: lgRibbonDrift 18s ease-in-out infinite;
+  }
+
+  /* Soft pearl glow behind the canvas + very fine grain */
+  #root>div>div:last-child::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background-image:
+      radial-gradient(45% 50% at 50% 50%, rgba(255, 255, 255, 0.7), transparent 70%),
+      url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.4  0 0 0 0 0.35  0 0 0 0 0.3  0 0 0 0.035 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  /* ───────────── Canvas: object resting on a glass mat ───────────── */
+  #root>div>div:last-child>div[style*="line-height: 0"] {
+    position: relative;
+    z-index: 1;
+    box-shadow:
+      0 40px 80px rgba(110, 95, 80, 0.18),
+      0 12px 24px rgba(0, 0, 0, 0.06) !important;
+    animation: lgCanvasReveal 0.9s var(--lg-ease) backwards;
+  }
+
+  /* Glass mat frame around the canvas */
+  #root>div>div:last-child>div[style*="line-height: 0"]::before {
+    content: "";
+    position: absolute;
+    inset: -14px;
+    z-index: -1;
+    pointer-events: none;
+    border-radius: 22px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.6), rgba(255, 255, 255, 0.22));
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--lg-rim);
+    box-shadow: var(--lg-edge), 0 0 0 0.5px var(--lg-rim-champagne), var(--lg-shadow);
+  }
+
+  /* "Live preview" glass pill with glowing peach dot */
+  #root>div>div:last-child>div[style*="line-height: 0"]::after {
+    content: "Live preview";
+    position: absolute;
+    left: -14px;
+    bottom: -48px;
+    line-height: 1;
+    padding: 7px 12px 7px 26px;
+    font-family: var(--lg-sans);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: var(--lg-text-mid);
+    border-radius: 999px;
+    background:
+      radial-gradient(circle at 14px 50%, #f4a660 0, #f4a660 3.5px, rgba(244, 166, 96, 0.35) 5px, transparent 8px),
+      rgba(255, 255, 255, 0.5);
+    -webkit-backdrop-filter: blur(16px);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--lg-rim);
+    box-shadow: var(--lg-edge), var(--lg-shadow);
+    pointer-events: none;
+  }
+
+  /* ───────────── Top-right floating actions ───────────── */
+  #root>div>div:last-child>div:first-child {
+    z-index: 3;
+    top: 22px !important;
+    right: 22px !important;
+    gap: 10px !important;
+  }
+
+  #root>div>div:last-child>div:first-child>a,
+  #root>div>div:last-child>div:first-child>button {
+    padding: 12px 22px !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    text-transform: none !important;
+    letter-spacing: 0.02em !important;
+    border-radius: 999px !important;
+    transition: background 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.25s, transform 0.12s !important;
+  }
+
+  /* Secondary: clear glass pill */
+  #root>div>div:last-child>div:first-child>a {
+    background: rgba(255, 255, 255, 0.45) !important;
+    color: var(--lg-text-hi) !important;
+    border: 1px solid var(--lg-rim) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    backdrop-filter: blur(20px) saturate(160%);
+    box-shadow: var(--lg-edge), var(--lg-shadow) !important;
+  }
+
+  #root>div>div:last-child>div:first-child>a:hover {
+    background: rgba(255, 255, 255, 0.75) !important;
+    border-color: rgba(255, 255, 255, 0.95) !important;
+  }
+
+  /* Primary: peach → rose gradient pill, white type */
+  #root>div>div:last-child>div:first-child>button {
+    background: var(--lg-cta) !important;
+    color: #fff !important;
+    border: 1px solid rgba(255, 255, 255, 0.55) !important;
+    box-shadow: var(--lg-cta-shadow) !important;
+    text-shadow: 0 1px 2px rgba(160, 80, 60, 0.25);
+  }
+
+  #root>div>div:last-child>div:first-child>button:hover {
+    background: var(--lg-cta-hover) !important;
+    box-shadow: 0 14px 34px rgba(236, 140, 120, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+    transform: translateY(-1px);
+  }
+
+  #root>div>div:last-child>div:first-child>a:active,
+  #root>div>div:last-child>div:first-child>button:active {
+    transform: translateY(1px);
+  }
+
+  /* ───────────── Bottom-right attribution ───────────── */
+  #root>div>div:last-child>div[style*="max-width: 280px"] {
+    z-index: 2;
+    right: 22px !important;
+    bottom: 20px !important;
+    font-size: 11px !important;
+    line-height: 1.55 !important;
+    color: var(--lg-text-lo) !important;
+  }
+
+  #root>div>div:last-child>div[style*="max-width: 280px"] a {
+    color: var(--lg-text-mid) !important;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.15) !important;
+    transition: color 0.2s, border-color 0.2s;
+  }
+
+  #root>div>div:last-child>div[style*="max-width: 280px"] a:hover {
+    color: var(--lg-amber) !important;
+    border-bottom-color: var(--lg-amber) !important;
+  }
+
+  /* ───────────── Focus & Reduced Motion ───────────── */
+  #root button:focus-visible,
+  #root a:focus-visible,
+  #root label:focus-within {
+    outline: 2px solid rgba(240, 160, 96, 0.7) !important;
+    outline-offset: 2px !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+
+    #root *,
+    #root *::before,
+    #root *::after {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+</style>
