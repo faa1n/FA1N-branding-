@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
   <!-- Default canvas images and the interface face: start downloading before the app code runs -->
-  <link rel="preload" as="image" href="./image-assets-ys/image-leaf-2.webp" type="image/webp" />
+  <link rel="preload" as="image" href="./image-assets-ys/samples/London_Fog.jpg" type="image/jpeg" />
   <link rel="preload" as="image" href="./image-assets-ys/image-04-noise.webp" type="image/webp" />
   <link rel="preload" as="font" href="./fonts/Telegraf-Regular.woff2" type="font/woff2" crossorigin />
   <link rel="preload" as="font" href="./fonts/Telegraf-Bold.woff2" type="font/woff2" crossorigin />
@@ -35,7 +35,7 @@
       if (fromSite || localStorage.getItem('fa1n-intro-seen')) document.documentElement.classList.replace('fa1n-welcome-on', 'fa1n-returning');
     } catch (e) {}
   </script>
-  <script type="module" crossorigin src="./assets/index-fa1n-15.js"></script>
+  <script type="module" crossorigin src="./assets/index-fa1n-17.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-C_kuxjCI.css">
 
   <noscript>
@@ -429,12 +429,12 @@
       justify-self: center;
       position: relative;
       margin: 0;
-      width: min(100%, calc(min(calc(var(--app-h) * 0.68), 640px) * var(--fw-ratio, 0.75)));
+      width: min(100%, calc(min(calc(var(--app-h) * 0.68), 640px) * var(--fw-ratio, 0.5625)));
     }
 
     #fa1n-welcome .fw-sheet {
       position: relative;
-      aspect-ratio: var(--fw-aspect, 3 / 4);
+      aspect-ratio: var(--fw-aspect, 9 / 16);
       background: #0a0a0a;
       box-shadow:
         0 1px 0 rgba(255, 255, 255, 0.08),
@@ -745,7 +745,7 @@
 
       #fa1n-welcome .fw-print {
         /* The print itself sits on the exact centre line of the screen */
-        --fw-pw: min(calc(100vw - 104px), calc(calc(var(--app-h) * 0.42) * var(--fw-ratio, 0.75)));
+        --fw-pw: min(calc(100vw - 104px), calc(calc(var(--app-h) * 0.42) * var(--fw-ratio, 0.5625)));
         order: 2;
         align-self: flex-start;
         width: var(--fw-pw);
@@ -2738,14 +2738,14 @@
       </div>
 
       <figure class="fw-print">
-        <div class="fw-dim fw-dim--w" aria-hidden="true"><span data-dim-w>1200 px</span></div>
-        <div class="fw-dim fw-dim--h" aria-hidden="true"><span data-dim-h>1600 px</span></div>
-        <div class="fw-dim fw-dim--h fw-dim--hl" aria-hidden="true"><span data-dim-h>1600 px</span></div>
+        <div class="fw-dim fw-dim--w" aria-hidden="true"><span data-dim-w>1080 px</span></div>
+        <div class="fw-dim fw-dim--h" aria-hidden="true"><span data-dim-h>1920 px</span></div>
+        <div class="fw-dim fw-dim--h fw-dim--hl" aria-hidden="true"><span data-dim-h>1920 px</span></div>
         <div class="fw-sheet">
-          <canvas width="1200" height="1600" role="img"
+          <canvas width="1080" height="1920" role="img"
             aria-label="Live preview: a photo overlaid with detected circles, coordinate labels and connecting lines"></canvas>
           <i class="fw-tape" aria-hidden="true"></i>
-          <i class="fw-ticket" data-ticket>1200 × 1600 px</i>
+          <i class="fw-ticket" data-ticket>1080 × 1920 px</i>
         </div>
       </figure>
 
@@ -2834,7 +2834,7 @@
         const h = sample.naturalHeight * s;
         ctx.drawImage(sample, (shot.width - w) / 2, (shot.height - h) / 2, w, h);
       };
-      sample.src = './image-assets-ys/image-leaf-2.webp';
+      sample.src = './image-assets-ys/samples/London_Fog.jpg';
 
       function copy() {
         const c = appCanvas();
