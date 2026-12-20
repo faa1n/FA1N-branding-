@@ -36,7 +36,7 @@
     } catch (e) {}
   </script>
   <script type="module" src="/calligraphy/studio.js"></script>
-  <script type="module" crossorigin src="./assets/index-fa1n-18.js"></script>
+  <script type="module" crossorigin src="./assets/index-fa1n-19.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-C_kuxjCI.css">
 
   <noscript>
@@ -2657,6 +2657,8 @@
       (() => {
         const historyStack = [];
         let isUndoing = false;
+        // A new photo starts over, so there is nothing of the old one to undo
+        document.addEventListener('fa1n:fresh', () => { historyStack.length = 0; });
 
         // حفظ قيمة أي شريط (Slider) أو حقل نصي قبل تغييره
         document.addEventListener('pointerdown', (e) => {

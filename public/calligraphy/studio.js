@@ -437,7 +437,13 @@ function drawFinish(e, f) {
   e.restore();
 }
 
-const api = { on: () => state.style === 'calligraphy', draw, again: null };
+// A new photo from the person (an upload or a sample, not Randomize All + Image) starts Calligraphy over too
+function fresh() {
+  state.c = { ...DEFAULTS };
+  paintPanel();
+}
+
+const api = { on: () => state.style === 'calligraphy', draw, fresh, again: null };
 globalThis.fa1nCall = api;
 
 // ───────────── Panel ─────────────
