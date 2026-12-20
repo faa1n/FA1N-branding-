@@ -753,6 +753,11 @@
         margin: 52px 0 0 calc(50vw - 40px - var(--fw-pw) / 2);
       }
 
+      /* In Arabic the column starts from the right; the print is measured from the left all the same */
+      [dir="rtl"] #fa1n-welcome .fw-print {
+        align-self: flex-end;
+      }
+
       #fa1n-welcome .fw-lead {
         order: 3;
         margin-top: 24px;
