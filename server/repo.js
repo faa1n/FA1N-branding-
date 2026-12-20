@@ -605,5 +605,51 @@ export function createRepo(db) {
         .map((w) => workDto(w));
       return { numbers: { ...n }, mostViewed };
     },
+
+    // For admins: every account, newest first, with what an admin needs to see who signed up. q matches the
+    // username, the name or the e-mail address.
+    adminUsers({ q = '', offset = 0, limit = 50 } = {}) {
+      const like = `%${String(q).trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      const rows = db
+        .prepare(`SELECT u.id, u.username, u.display_name, u.email, u.avatar_key, u.role, u.status, u.created_at,
+                         u.email_verified_at, u.google_sub,
+                         (SELECT COUNT(*) FROM works w WHERE w.user_id = u.id) AS works,
+                         (SELECT MAX(s.last_seen_at) FROM sessions s WHERE s.user_id = u.id) AS last_seen
+                  FROM users u
+                  WHERE (? = '%%' OR u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\' OR u.email LIKE ? ESCAPE '\\')
+                  ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`)
+        .all(like, like, like, like, limit + 1, offset);
+      return {
+        items: rows.slice(0, limit).map((u) => ({
+          id: u.id,
+          username: u.username,
+          displayName: u.display_name,
+          email: u.email,
+          avatarUrl: mediaUrl(u.avatar_key),
+          role: u.role,
+          status: u.status,
+          confirmed: Boolean(u.email_verified_at),
+          google: Boolean(u.google_sub),
+          works: u.works,
+          createdAt: isoDate(u.created_at),
+          lastSeenAt: u.last_seen ? isoDate(u.last_seen) : null,
+        })),
+        more: rows.length > limit,
+      };
+    },
+
+    // For admins: every work, public or unlisted, newest first. q matches the title or the author.
+    adminWorks({ q = '', offset = 0, limit = 48 } = {}) {
+      const like = `%${String(q).trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      const rows = db
+        .prepare(`SELECT ${WORK_COLUMNS}, u.status AS a_status FROM works w JOIN users u ON u.id = w.user_id
+                  WHERE (? = '%%' OR w.title LIKE ? ESCAPE '\\' OR u.username LIKE ? ESCAPE '\\' OR u.display_name LIKE ? ESCAPE '\\')
+                  ORDER BY w.created_at DESC, w.id DESC LIMIT ? OFFSET ?`)
+        .all(like, like, like, like, limit + 1, offset);
+      return {
+        items: rows.slice(0, limit).map((w) => ({ work: workDto(w), authorStatus: w.a_status })),
+        more: rows.length > limit,
+      };
+    },
   };
 }

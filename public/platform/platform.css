@@ -3233,6 +3233,208 @@ select.fx-select option {
   color: var(--fx-cream-2);
 }
 
+/* Admins: every account and every work, below the reports */
+.fx-adm {
+  margin: 64px 0 0;
+}
+
+.fx-adm__search {
+  margin: 0 0 18px;
+}
+
+.fx-adm__more {
+  justify-self: start;
+  margin-top: 18px;
+}
+
+.fx-adm__people,
+.fx-adm__works {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fx-adm__person {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--fx-hair);
+}
+
+.fx-adm__who {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fx-adm__who p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fx-adm__who b {
+  color: var(--fx-cream);
+  font: 400 15px/1.2 var(--fx-font-brand);
+}
+
+.fx-adm__who a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.fx-adm__mail {
+  color: var(--fx-text-2);
+  font: 400 13px/1.3 var(--fx-font-ui);
+  user-select: all;
+}
+
+.fx-adm__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+}
+
+.fx-adm__tags:empty {
+  display: none;
+}
+
+.fx-adm__facts {
+  display: grid;
+  grid-template-columns: 52px 96px 116px;
+  gap: 22px;
+  margin: 0;
+}
+
+.fx-adm__facts div {
+  display: grid;
+  gap: 5px;
+}
+
+.fx-adm__facts dt {
+  color: var(--fx-text-3);
+  font: 500 9.5px/1 var(--fx-font-ui);
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+}
+
+.fx-adm__facts dd {
+  margin: 0;
+  color: var(--fx-cream-2);
+  font: 400 13px/1.2 var(--fx-font-ui);
+  white-space: nowrap;
+}
+
+.fx-adm__person > .fx-btn {
+  min-width: 96px;
+  justify-content: center;
+}
+
+.fx-adm__you {
+  min-width: 96px;
+  color: var(--fx-text-3);
+  font: 500 9.5px/1 var(--fx-font-ui);
+  letter-spacing: 0.18em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.fx-adm__works {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 22px 16px;
+}
+
+.fx-adm__work {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+
+.fx-adm__art {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.fx-adm__art img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 5;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--fx-charcoal);
+  box-shadow: 0 0 0 1px var(--fx-hair-2);
+}
+
+.fx-adm__art span {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.fx-adm__art b,
+.fx-adm__art small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fx-adm__art b {
+  color: var(--fx-cream);
+  font: 400 15px/1.2 var(--fx-font-brand);
+}
+
+.fx-adm__art small {
+  color: var(--fx-text-3);
+  font: 400 12px/1.2 var(--fx-font-ui);
+}
+
+.fx-adm__work .fx-measure {
+  color: var(--fx-text-2);
+  font-size: 11px;
+}
+
+.fx-adm__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .fx-adm__who a:hover b,
+  a.fx-adm__art:hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+@media (max-width: 720px) {
+  .fx-adm__person {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .fx-adm__facts {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    grid-template-columns: auto auto auto;
+    justify-content: start;
+    gap: 18px;
+  }
+
+  .fx-adm__works {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 /* Until the e-mail is confirmed: a slim bar under the top bar */
 .fx-confirm {
   display: flex;

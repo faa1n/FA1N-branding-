@@ -2,11 +2,14 @@
 // newest report first.
 // Keep closes the reports and leaves the work up; Remove deletes the work and its files;
 // Suspend hides the author's profile and works and signs them out, until an admin restores them.
-import { $, api, busy, confirmSheet, formatCount, getMe, h, icon, initPage, matFit, plural, revealImages, setMe, tileImage, timeAgo, toast } from './core.js';
+// Below the reports: every account and every work on the site, with search.
+import { $, api, avatar, busy, confirmSheet, formatCount, getMe, h, icon, initPage, matFit, plural, revealImages, setMe, tileImage, timeAgo, toast } from './core.js';
 
 initPage();
 
-const root = $('#admin');
+const page = $('#admin');
+page.innerHTML = '<div data-reports></div><div data-people></div><div data-gallery></div>';
+const root = $('[data-reports]', page);
 let items = [];
 let overview = null;
 let painted = false;
@@ -233,3 +236,192 @@ async function load() {
 }
 
 load();
+
+// ───────────── Every account and every work ─────────────
+
+const dateOf = (iso) => new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+
+// One searchable, paged list: a heading, a search field, the rows and a Show more button. The list part is
+// redrawn on its own, so the search field keeps its focus while typing.
+function browser({ host, eyebrow, title, placeholder, path, row, listClass, empty, onClick }) {
+  const state = { q: '', items: [], more: false, seq: 0 };
+  host.innerHTML = String(h`
+    <section class="fx-mod__site fx-adm">
+      <header class="fx-mod__head">
+        <div><p class="fx-eyebrow">${eyebrow}</p><h2 class="fx-title">${title}</h2></div>
+        <p class="fx-mod__count" data-count></p>
+      </header>
+      <input class="fx-input fx-adm__search" type="search" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off" spellcheck="false" data-search>
+      <div data-list></div>
+      <button class="fx-btn fx-btn--sm fx-adm__more" type="button" data-more hidden>Show more</button>
+    </section>`);
+  const list = $('[data-list]', host);
+  const more = $('[data-more]', host);
+  const count = $('[data-count]', host);
+  const paint = () => {
+    list.innerHTML = state.items.length
+      ? String(h`<ol class="${listClass}">${state.items.map((x, i) => row(x, i))}</ol>`)
+      : String(h`<p class="fx-hint">${state.q ? 'Nothing matches that.' : empty}</p>`);
+    revealImages(list);
+    more.hidden = !state.more;
+    count.innerHTML = String(h`<span class="fx-measure">${String(state.items.length).padStart(2, '0')}</span>${state.more ? 'shown, more below' : 'shown'}`);
+  };
+  const fetchPage = async (append) => {
+    const mine = ++state.seq;
+    const params = new URLSearchParams({ q: state.q, offset: String(append ? state.items.length : 0) });
+    busy(more, append);
+    try {
+      const res = await api('GET', `${path}?${params}`);
+      if (mine !== state.seq) return;
+      state.items = append ? [...state.items, ...res.items] : res.items;
+      state.more = res.more;
+      paint();
+    } catch (err) {
+      if (mine === state.seq) list.innerHTML = String(h`<p class="fx-notice" role="alert">${err.message}</p>`);
+    } finally {
+      busy(more, false);
+    }
+  };
+  let timer = 0;
+  $('[data-search]', host).addEventListener('input', (e) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      state.q = e.target.value.trim();
+      fetchPage(false);
+    }, 250);
+  });
+  more.addEventListener('click', () => fetchPage(true));
+  list.addEventListener('click', (e) => {
+    const button = e.target.closest('button');
+    if (button && !button.disabled) onClick?.(button, state, paint);
+  });
+  fetchPage(false);
+  return state;
+}
+
+async function setStatus(button, username, suspending) {
+  if (suspending) {
+    const answer = await confirmSheet({
+      title: `Suspend @${username}?`,
+      body: 'They are signed out everywhere and cannot sign in. Their profile and every work they published are hidden until you restore them. Nothing is deleted.',
+      confirmLabel: 'Suspend',
+    });
+    if (!answer) return null;
+    answer.sheet.close();
+  }
+  busy(button, true);
+  try {
+    const res = await api('POST', `/admin/users/${username}/status`, { status: suspending ? 'suspended' : 'active' });
+    toast(res.status === 'suspended' ? `@${username} is suspended.` : `@${username} is back.`);
+    return res.status;
+  } catch (err) {
+    busy(button, false);
+    toast(err.message);
+    return null;
+  }
+}
+
+function personRow(u, i) {
+  const me = getMe();
+  const suspended = u.status === 'suspended';
+  const name = suspended ? u.displayName : h`<a href="/@${u.username}" target="_blank" rel="noopener">${u.displayName}</a>`;
+  return h`
+    <li class="fx-adm__person" style="--i:${i % 12}" data-username="${u.username}">
+      ${avatar(u, 'md')}
+      <div class="fx-adm__who">
+        <p><b translate="no">${name}</b> <span class="fx-muted" translate="no">@${u.username}</span></p>
+        <p class="fx-adm__mail" translate="no">${u.email}</p>
+        <p class="fx-adm__tags">
+          ${u.role === 'admin' || (me && me.username === u.username && me.isAdmin) ? h`<span class="fx-badge">Admin</span>` : ''}
+          ${suspended ? h`<span class="fx-badge">Suspended</span>` : ''}
+          ${u.google ? h`<span class="fx-badge">Google</span>` : ''}
+          ${u.confirmed ? '' : h`<span class="fx-badge">Not confirmed</span>`}
+        </p>
+      </div>
+      <dl class="fx-adm__facts">
+        <div><dt>Works</dt><dd>${formatCount(u.works)}</dd></div>
+        <div><dt>Joined</dt><dd><time datetime="${u.createdAt}">${dateOf(u.createdAt)}</time></dd></div>
+        <div><dt>Last seen</dt><dd>${u.lastSeenAt ? h`<time datetime="${u.lastSeenAt}">${timeAgo(u.lastSeenAt)}</time>` : '—'}</dd></div>
+      </dl>
+      ${me && me.username === u.username
+        ? h`<span class="fx-adm__you">You</span>`
+        : h`<button class="fx-btn fx-btn--sm fx-btn--quiet" type="button" data-status>${suspended ? 'Restore' : 'Suspend'}</button>`}
+    </li>`;
+}
+
+function workRow(entry, i) {
+  const { work, authorStatus } = entry;
+  const suspended = authorStatus === 'suspended';
+  const img = work.images.small || work.images.thumb;
+  const inner = h`
+    <img src="${img}" alt="" loading="lazy" decoding="async" width="${work.width}" height="${work.height}">
+    <span><b translate="no">${work.title}</b><small translate="no">@${work.author.username} · ${dateOf(work.createdAt)}</small></span>`;
+  return h`
+    <li class="fx-adm__work" style="--i:${i % 12}" data-id="${work.id}">
+      ${suspended ? h`<div class="fx-adm__art">${inner}</div>` : h`<a class="fx-adm__art" href="${work.url}" target="_blank" rel="noopener">${inner}</a>`}
+      <p class="fx-adm__tags">
+        <span class="fx-measure">${formatCount(work.views)} views · ${formatCount(work.likes)} ♥</span>
+        ${work.visibility === 'unlisted' ? h`<span class="fx-badge">Unlisted</span>` : ''}
+        ${suspended ? h`<span class="fx-badge">Author suspended</span>` : ''}
+      </p>
+      <div class="fx-adm__acts">
+        <a class="fx-btn fx-btn--sm fx-btn--quiet" href="${work.images.original}" target="_blank" rel="noopener">Original</a>
+        <button class="fx-btn fx-btn--sm fx-btn--quiet" type="button" data-remove-work>${icon.trash()}Remove</button>
+      </div>
+    </li>`;
+}
+
+browser({
+  host: $('[data-people]', page),
+  eyebrow: 'Admin',
+  title: 'Accounts',
+  placeholder: 'Search by name, username or e-mail',
+  path: '/admin/users',
+  listClass: 'fx-adm__people',
+  row: personRow,
+  empty: 'No accounts yet.',
+  async onClick(button, state, paint) {
+    if (!button.matches('[data-status]')) return;
+    const username = button.closest('[data-username]').dataset.username;
+    const user = state.items.find((u) => u.username === username);
+    const status = await setStatus(button, username, user.status !== 'suspended');
+    if (!status) return;
+    user.status = status;
+    paint();
+  },
+});
+
+browser({
+  host: $('[data-gallery]', page),
+  eyebrow: 'Admin',
+  title: 'Every work',
+  placeholder: 'Search by title or author',
+  path: '/admin/works',
+  listClass: 'fx-adm__works',
+  row: workRow,
+  empty: 'Nothing published yet.',
+  async onClick(button, state, paint) {
+    if (!button.matches('[data-remove-work]')) return;
+    const id = button.closest('[data-id]').dataset.id;
+    const { work } = state.items.find((x) => x.work.id === id);
+    const answer = await confirmSheet({
+      title: 'Remove this work?',
+      body: `“${work.title}” by @${work.author.username} is deleted with its files, from the profile and from Explore. This cannot be undone.`,
+      confirmLabel: 'Remove',
+    });
+    if (!answer) return;
+    const submit = $('[type="submit"]', answer.form);
+    busy(submit, true);
+    try {
+      await api('DELETE', `/works/${id}`);
+      answer.sheet.close();
+      state.items = state.items.filter((x) => x.work.id !== id);
+      paint();
+      toast('Removed.');
+    } catch (err) {
+      busy(submit, false);
+      answer.sheet.close();
+      toast(err.message);
+    }
+  },
+});

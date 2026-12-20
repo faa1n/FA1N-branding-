@@ -9,7 +9,7 @@ import { client, makePng, tempDataDir, workForm } from './helpers.js';
 const dataDir = tempDataDir();
 process.env.DATA_DIR = dataDir;
 process.env.NODE_ENV = 'test';
-process.env.ADMIN_EMAILS = 'admin@example.com, chief@example.com, boss@example.com, warden@example.com';
+process.env.ADMIN_EMAILS = 'admin@example.com, chief@example.com, boss@example.com, warden@example.com, keeper@example.com';
 
 const { createApp } = await import('../server/app.js');
 const { openDatabase } = await import('../server/db.js');
@@ -414,6 +414,26 @@ describe('works', () => {
     assert.equal((await admin.post(`/api/admin/works/${w.id}/resolve`)).status, 200);
     assert.ok(!(await admin.get('/api/admin/reports')).data.items.some((i) => i.work.id === w.id));
     assert.equal((await reader.get(`/api/works/${w.id}`)).status, 200);
+  });
+
+  test('admins see every account and every work, and can search them', async () => {
+    const admin = client(base);
+    const member = client(base);
+    await signup(admin, 'keeper', { email: 'keeper@example.com' });
+    await signup(member, 'listed.one');
+    const w = (await member.post('/api/works', { form: workForm() })).data.work;
+
+    assert.equal((await member.get('/api/admin/users')).status, 403);
+    assert.equal((await member.get('/api/admin/works')).status, 403);
+    const users = (await admin.get('/api/admin/users?q=listed.one')).data;
+    assert.equal(users.items.length, 1);
+    assert.equal(users.items[0].username, 'listed.one');
+    assert.equal(users.items[0].email, 'listed.one@example.com');
+    assert.equal(users.items[0].works, 1);
+    assert.ok((await admin.get('/api/admin/users?q=%25')).data.items.length === 0, 'a % is searched as itself');
+    const works = (await admin.get('/api/admin/works?q=listed.one')).data;
+    assert.ok(works.items.some((x) => x.work.id === w.id));
+    assert.ok(works.items[0].work.images.original);
   });
 });
 

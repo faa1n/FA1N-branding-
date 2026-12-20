@@ -626,6 +626,15 @@ export function createApi({ repo }) {
     res.json({ ...repo.siteNumbers(), confirmEmail: config.verifyEmail, analytics: analyticsName() || null });
   });
 
+  // Every account and every work, for admins. ?q= searches, ?offset= pages on.
+  const page = (req) => ({ q: String(req.query.q || '').slice(0, 80), offset: Math.max(0, Math.min(1e6, Number.parseInt(req.query.offset, 10) || 0)) });
+  api.get('/admin/users', adminOnly, (req, res) => {
+    res.json(repo.adminUsers(page(req)));
+  });
+  api.get('/admin/works', adminOnly, (req, res) => {
+    res.json(repo.adminWorks(page(req)));
+  });
+
   api.post('/admin/works/:id/resolve', adminOnly, (req, res) => {
     repo.resolveReports(String(req.params.id));
     res.json({ ok: true });
