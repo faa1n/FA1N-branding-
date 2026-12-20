@@ -31,7 +31,7 @@ const DEFAULTS = Object.freeze({
   cDesignTurn: 0,
   cDesignDim: 0,
   cDesignInk: 'own',
-  cBack: 0.14,
+  cBack: 0.5,
 });
 
 const state = { style: 'classic', c: { ...DEFAULTS } };
@@ -276,6 +276,62 @@ function hasOwnAlpha(cover) {
 const cache = {};
 let waiting = false; // the design is held back until the person is found
 
+// ───────────── Loading mark ─────────────
+//
+// While the person is being found and the design loads, a spinning mark sits in the middle of the poster with
+// what is happening under it, so the wait never looks like the page has stuck.
+
+const spinner = document.createElement('div');
+spinner.className = 'fx-call-wait';
+spinner.setAttribute('role', 'status');
+spinner.setAttribute('aria-live', 'polite');
+spinner.hidden = true;
+spinner.innerHTML = '<span class="fx-call-wait__ring" aria-hidden="true"></span><span class="fx-call-wait__text" data-fx-call></span>';
+const spinnerText = spinner.lastChild;
+const spinnerCss = document.createElement('style');
+spinnerCss.textContent = `
+.fx-call-wait{position:fixed;z-index:40;display:grid;place-items:center;align-content:center;gap:14px;pointer-events:none;
+  opacity:0;transition:opacity .25s cubic-bezier(.2,.8,.2,1)}
+.fx-call-wait.is-on{opacity:1}
+.fx-call-wait[hidden]{display:none}
+.fx-call-wait__ring{width:46px;height:46px;border-radius:50%;
+  background:rgba(11,11,12,.42);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);
+  box-shadow:inset 0 0 0 1px rgba(237,235,230,.16),0 8px 28px rgba(0,0,0,.35);position:relative}
+.fx-call-wait__ring::after{content:"";position:absolute;inset:11px;border-radius:50%;
+  border:2px solid rgba(237,235,230,.18);border-top-color:#EDEBE6;animation:fxCallSpin .8s linear infinite}
+.fx-call-wait__text{padding:6px 12px;border-radius:999px;background:rgba(11,11,12,.5);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#EDEBE6;
+  font:500 10px/1.2 Telegraf,system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;white-space:nowrap}
+.fx-call-wait__text:empty{display:none}
+@keyframes fxCallSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.fx-call-wait__ring::after{animation-duration:2.4s}}
+`;
+document.head.append(spinnerCss);
+document.body.append(spinner);
+
+const posterCanvas = () => document.querySelector('#root canvas');
+function placeSpinner() {
+  const c = posterCanvas();
+  if (!c) return;
+  const r = c.getBoundingClientRect();
+  Object.assign(spinner.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+}
+function showSpinner(on, text = '') {
+  if (on) {
+    spinnerText.textContent = text;
+    placeSpinner();
+    if (spinner.hidden) {
+      spinner.hidden = false;
+      requestAnimationFrame(() => spinner.classList.add('is-on'));
+    }
+  } else if (!spinner.hidden) {
+    spinner.classList.remove('is-on');
+    spinner.hidden = true;
+  }
+}
+addEventListener('resize', () => !spinner.hidden && placeSpinner());
+addEventListener('scroll', () => !spinner.hidden && placeSpinner(), { passive: true, capture: true });
+
 // Called by the Studio in place of its own marks. f: { w, h, image, theme, settings, overlay, overlayAmount, again }
 function draw(g, f) {
   const { w, h } = f;
@@ -295,6 +351,16 @@ function draw(g, f) {
   if (ai.cover !== cache.cover) askAi(cache.cover);
   const matte = ai.cover === cache.cover ? ai.matte : null;
   const cutKey = `${matte ? 'ai' : 'quick'}|${s.cSense}|${s.cGrow}`;
+  // The first cut of a photo takes a moment: the loading mark is shown first, and the cut made on the next
+  // frames, so the mark is on screen while the page works.
+  if (!cache.cut && cache.held !== cache.cover) {
+    cache.held = cache.cover;
+    waiting = true;
+    showSpinner(true, 'Finding the person…');
+    drawFinish(g, f);
+    requestAnimationFrame(() => requestAnimationFrame(() => api.again?.()));
+    return;
+  }
   if (cache.cutKey !== cutKey) {
     cache.cutKey = cutKey;
     cache.cut = matte ? fromMatte(matte, { sense: s.cSense, grow: s.cGrow }) : findSubject(cache.cover, { sense: s.cSense, grow: s.cGrow });
@@ -329,6 +395,7 @@ function draw(g, f) {
     ready: answered && !!img && (!d.back || !!d.backImg),
   };
   waiting = !scene.ready;
+  if (!waiting) showSpinner(false);
 
   g.save();
   drawCalligraphy(g, w, h, scene, pal);
@@ -534,6 +601,7 @@ function paintNotes() {
   const loading = `Loading ${ai.model === 'people' ? 'the person finder' : 'the AI cut-out'} · ${Math.round(ai.share * 100)}%`;
   hide(waitNote, !waiting || !open.look);
   if (waiting) waitNote.textContent = ai.state === 'loading' ? loading : ai.state === 'working' ? 'Finding the person…' : 'Loading the design…';
+  showSpinner(waiting, waitNote.textContent);
   const p = Math.round((cache.cutShare || 0) * 100);
   const people = ai.state === 'done' ? ai.matte?.people || 0 : 0;
   // A person the finder saw is the subject, however small they stand in the picture
@@ -558,6 +626,7 @@ const styleButtons = [
   b.addEventListener('click', () => {
     if (state.style === v) return;
     state.style = v;
+    if (v !== 'calligraphy') showSpinner(false);
     paintPanel();
     schedule();
   });
