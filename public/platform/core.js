@@ -58,6 +58,7 @@ const svg = (body, extra = '') =>
 
 export const icon = {
   expand: () => svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  undo: () => svg('<path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', 'class="fx-dir"'),
   // The like: a faceted heart, all straight edges and mitred corners, in the same drawn-with-a-ruler language
   // as the posters.
   heart: () => svg('<path d="M12 20.5L3 11.5V6.5L6.5 3h3L12 5.5 14.5 3h3L21 6.5v5z" stroke-linejoin="miter" stroke-miterlimit="8"/>'),

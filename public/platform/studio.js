@@ -184,6 +184,20 @@ function mountView() {
     openViewer(btn);
   });
   frame.append(btn);
+
+  // Phones have no Ctrl+Z: an undo arrow in the other corner does the same (the last slider moved, or the
+  // last pixel zone placed). It is shown on touch screens only (platform.css).
+  const undo = document.createElement('button');
+  undo.type = 'button';
+  undo.className = 'fx-undo-btn';
+  undo.setAttribute('aria-label', 'Undo');
+  undo.title = 'Undo';
+  undo.innerHTML = String(icon.undo());
+  undo.addEventListener('click', (e) => {
+    e.stopPropagation();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true, cancelable: true }));
+  });
+  frame.append(undo);
 }
 
 function openViewer(from) {

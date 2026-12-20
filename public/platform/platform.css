@@ -5389,7 +5389,7 @@ html.fx-feed-open body {
 
 /* ───────────── Studio: full view of the poster ───────────── */
 
-#root .fx-view-btn {
+#root :is(.fx-view-btn, .fx-undo-btn) {
   position: absolute;
   right: 10px;
   bottom: 10px;
@@ -5414,32 +5414,53 @@ html.fx-feed-open body {
   transition: background-color 160ms var(--fx-ease-out), transform 140ms var(--fx-ease-out);
 }
 
-#root .fx-view-btn svg {
+#root :is(.fx-view-btn, .fx-undo-btn) svg {
   width: 17px;
   height: 17px;
 }
 
-#root .fx-view-btn:active {
+#root :is(.fx-view-btn, .fx-undo-btn):active {
   transform: scale(0.92);
 }
 
-#root .fx-view-btn:focus-visible {
+#root :is(.fx-view-btn, .fx-undo-btn):focus-visible {
   outline: none;
   box-shadow: var(--fx-halo);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  #root .fx-view-btn:hover {
+  #root :is(.fx-view-btn, .fx-undo-btn):hover {
     background: rgba(11, 11, 12, 0.72);
   }
 }
 
 @media (max-width: 900px) {
-  #root .fx-view-btn {
+  #root :is(.fx-view-btn, .fx-undo-btn) {
     right: 8px;
     bottom: 8px;
     width: 34px;
     height: 34px;
+  }
+}
+
+/* The undo arrow: phones and tablets only, in the corner opposite the full-view button */
+#root .fx-undo-btn {
+  right: auto;
+  left: 10px;
+  display: none;
+  cursor: pointer;
+}
+
+@media (max-width: 900px) {
+  #root .fx-undo-btn {
+    right: auto;
+    left: 8px;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  #root .fx-undo-btn {
+    display: grid;
   }
 }
 
