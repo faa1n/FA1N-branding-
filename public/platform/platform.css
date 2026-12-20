@@ -3710,6 +3710,12 @@ p.fx-email-status::before {
     padding: 0 10px;
   }
 
+  /* In Arabic the name sits on the right, so the links move to the other side, past the ruler */
+  [dir="rtl"] #fa1n-welcome .fx-wnav {
+    right: auto;
+    left: 44px;
+  }
+
   /* Phones: Explore keeps its compass and drops the word, a round glass button at the start of the row */
   #root>div>div:last-child>div:first-child>a.fx-stage-link {
     order: 0;
