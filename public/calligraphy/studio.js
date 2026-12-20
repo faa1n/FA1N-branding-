@@ -229,10 +229,15 @@ function groundCleared(img) {
 // The AI cut-out for the photo in use: { cover, state: 'loading' | 'working' | 'done' | 'failed' | 'off', share, matte }
 const ai = { cover: null, state: '', share: 0, model: '', matte: null };
 
+// Phones and tablets keep to the quick cut: the two AI models and their runtime need well over a gigabyte
+// while they work, more than a phone browser gives one page (Safari closes the page, then shows
+// "A problem repeatedly occurred"). A touch screen is the sign.
+const ON_PHONE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
 function askAi(cover) {
   Object.assign(ai, { cover, matte: null, share: 0 });
   // A photo with its own transparent background is already cut
-  if (!canCutOut() || hasOwnAlpha(cover)) {
+  if (ON_PHONE || !canCutOut() || hasOwnAlpha(cover)) {
     ai.state = 'off';
     return;
   }
@@ -538,6 +543,7 @@ function paintNotes() {
   else if (ai.state === 'working') cutNote.textContent = 'Finding the person…';
   else if (ai.state === 'failed') cutNote.textContent = found || `The AI cut-out could not run here; quick cut · ${p}% of the poster`;
   else if (ai.state === 'done') cutNote.textContent = found || `${who} by AI · ${p}% of the poster`;
+  else if (ON_PHONE) cutNote.textContent = found || `Quick cut on this phone · ${p}% of the poster`;
   else cutNote.textContent = found || `Subject found · ${p}% of the poster`;
 }
 
@@ -585,7 +591,9 @@ const backSlider = lookBody[9];
 const cutBody = [
   cutNote,
   toggle('cShowCut', 'Show the cut'),
-  el('div', S.hint, 'Two AI models work in your own browser; the photo never leaves it. One finds the people, the other cuts them out at full detail; with no one in the photo it takes the main subject. The first time, they download once (about 110 MB). A PNG with a transparent background is used as it is.'),
+  el('div', S.hint, ON_PHONE
+    ? 'On a phone the cut is made by colour and contrast, which is light enough for its memory. On a computer two AI models cut the person out at full detail. A PNG with a transparent background is used as it is.'
+    : 'Two AI models work in your own browser; the photo never leaves it. One finds the people, the other cuts them out at full detail; with no one in the photo it takes the main subject. The first time, they download once (about 110 MB). A PNG with a transparent background is used as it is.'),
   slider('cSense', 'Sensitivity', 0, 100, 1, 'Raise it if parts of the subject are missing; lower it if background gets in'),
   slider('cGrow', 'Grow', -20, 40, 1, 'Grows or trims the edge of the cut'),
   slider('cFeather', 'Soft edge', 0, 12, 0.5, 'Softens the outline of the cut'),

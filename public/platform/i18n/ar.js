@@ -695,6 +695,8 @@ export const words = {
   shown: 'معروضة',
   'shown, more below': 'معروضة، والمزيد بالأسفل',
   'Removed.': 'أُزيل.',
+  'On a phone the cut is made by colour and contrast, which is light enough for its memory. On a computer two AI models cut the person out at full detail. A PNG with a transparent background is used as it is.':
+    'على الهاتف يُقصّ الشخص حسب اللون والتباين، وهذا خفيف على ذاكرته. على الكمبيوتر يقصّه نموذجان للذكاء الاصطناعي بكامل التفاصيل. صورة PNG بخلفية شفافة تُستخدم كما هي.',
   'At most 24 characters.': '24 حرفاً على الأكثر.',
   'No two dots or underscores in a row.': 'لا نقطتين ولا شَرطتين سفليتين متتاليتين.',
   'Start and end with a letter or number.': 'ابدأ وانتهِ بحرف أو رقم.',
@@ -877,6 +879,7 @@ export const patterns = [
   [/^(.+) · Turn your photo into a measured poster$/, (s) => `${s} · حوّل صورتك إلى ملصق مُقاس`],
   [/^Posters made with (.+) and published by the people who made them\.$/, (s) => `ملصقات صُنعت بـ ${s} ونشرها من صنعها.`],
   [/^([\d,]+) views · ([\d,]+) ♥$/, (v, l) => `${v} مشاهدة · ${l} ♥`],
+  [/^Quick cut on this phone · (\d+)% of the poster$/, (n) => `قص سريع على هذا الهاتف · ${n}٪ من الملصق`],
   [/^Suspend @(.+)\?$/, (u) => `إيقاف @${u}؟`],
   [/^@(.+) is suspended\.$/, (u) => `تم إيقاف @${u}.`],
   [/^@(.+) is back\.$/, (u) => `عاد @${u}.`],
