@@ -679,6 +679,7 @@ export const words = {
   'This request came from another site.': 'جاء هذا الطلب من موقع آخر.',
   'Sign in to continue.': 'سجّل الدخول للمتابعة.',
   'At least 3 characters.': '3 أحرف على الأقل.',
+  'Include at least one letter.': 'أضف حرفاً واحداً على الأقل.',
   'At most 24 characters.': '24 حرفاً على الأكثر.',
   'No two dots or underscores in a row.': 'لا نقطتين ولا شَرطتين سفليتين متتاليتين.',
   'Start and end with a letter or number.': 'ابدأ وانتهِ بحرف أو رقم.',

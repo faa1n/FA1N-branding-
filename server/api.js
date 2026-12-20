@@ -211,7 +211,7 @@ export function createApi({ repo }) {
   });
 
   api.get('/users/check', rateLimit('check', 120, 60 * 1000), (req, res) => {
-    const name = checkUsername(req.query.username);
+    const name = checkUsername(req.query.username, { staff: isAdmin(req.user) });
     if (req.user && name.username === req.user.username) return res.json({ available: true, username: name.username });
     if (!name.ok) return res.json({ available: false, username: name.username, reason: name.reason });
     const taken = Boolean(repo.userByUsername(name.username));
@@ -241,7 +241,7 @@ export function createApi({ repo }) {
 
     let username = me.username;
     if (body.username !== undefined && String(body.username).trim().replace(/^@/, '').toLowerCase() !== me.username) {
-      const name = checkUsername(body.username);
+      const name = checkUsername(body.username, { staff: isAdmin(me) });
       if (!name.ok) fields.username = name.reason;
       else if (repo.userByUsername(name.username)) fields.username = 'That username is taken.';
       else username = name.username;

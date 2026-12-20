@@ -135,6 +135,10 @@ describe('accounts', () => {
     assert.equal((await anon.get('/api/users/check?username=taken.name')).data.available, false);
     assert.equal((await anon.get('/api/users/check?username=fresh_name')).data.available, true);
     assert.equal((await anon.get('/api/users/check?username=no..dots')).data.available, false);
+    // At least 3 characters, with a letter among them (numbers alone are not a name)
+    assert.equal((await anon.get('/api/users/check?username=ab')).data.available, false);
+    assert.equal((await anon.get('/api/users/check?username=1234')).data.reason, 'Include at least one letter.');
+    assert.equal((await anon.get('/api/users/check?username=n12')).data.available, true);
   });
 
   test('password reset by e-mail link', async () => {

@@ -79,15 +79,19 @@ export const RESERVED_USERNAMES = new Set([
   'works', 'www',
 ]);
 
-export function checkUsername(value) {
+// staff: the site's admins may take a short name, or one of numbers only (like @1); everyone else needs
+// at least 3 characters with a letter among them.
+export function checkUsername(value, { staff = false } = {}) {
   const username = String(value ?? '').trim().replace(/^@/, '').toLowerCase();
-  if (username.length < 3) return { ok: false, username, reason: 'At least 3 characters.' };
+  if (!username) return { ok: false, username, reason: 'At least 3 characters.' };
+  if (!staff && username.length < 3) return { ok: false, username, reason: 'At least 3 characters.' };
   if (username.length > 24) return { ok: false, username, reason: 'At most 24 characters.' };
   if (!/^[a-z0-9._]+$/.test(username)) return { ok: false, username, reason: 'Use letters, numbers, dots and underscores.' };
   if (!/^[a-z0-9]/.test(username) || !/[a-z0-9]$/.test(username)) {
     return { ok: false, username, reason: 'Start and end with a letter or number.' };
   }
   if (/[._]{2,}/.test(username)) return { ok: false, username, reason: 'No two dots or underscores in a row.' };
+  if (!staff && !/[a-z]/.test(username)) return { ok: false, username, reason: 'Include at least one letter.' };
   if (RESERVED_USERNAMES.has(username)) return { ok: false, username, reason: 'That name is reserved.' };
   return { ok: true, username };
 }
