@@ -5993,3 +5993,24 @@ html[dir="rtl"] #root input[type="range"] {
     width: 100%;
   }
 }
+
+/* ───────────── Phones: keep the light still ─────────────
+   The two pools of ambient light drift on a loop over the whole screen. Behind the frosted glass of the
+   panel and the buttons, that loop makes the phone blur the background again on every frame, even when
+   nobody touches anything. On touch screens the light stays where it is and the glass is blurred once. */
+@media (hover: none) and (pointer: coarse) {
+  html #fa1n-welcome .fw-mat::before,
+  html #fa1n-welcome .fw-mat::after,
+  html.fa1n-landed #root > div::before,
+  html.fa1n-landed #root > div::after,
+  .fx-ground::before,
+  .fx-ground::after {
+    animation: none;
+    will-change: auto;
+  }
+
+  /* The panel's rows still arrive one by one, without the blur that made each one costly to paint */
+  html #root > div > div:first-child > * {
+    filter: none;
+  }
+}
